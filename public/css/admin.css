@@ -2046,3 +2046,104 @@ body { margin: 0; font-family: 'DM Sans', sans-serif; color: #332218; background
         width: 100%;
     }
 }
+
+
+ 
+OWNER SIDEBAR
+
+.owner-sidebar {
+    display: flex;
+    flex-direction: column;
+}
+
+/* Brand Owner */
+.owner-sidebar .sidebar-brand h4 {
+    font-size: 17px;
+}
+
+.owner-sidebar .sidebar-brand small {
+    color: #c9843f;
+}
+
+/* Informasi cafe */
+.owner-cafe-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 10px;
+    margin: 15px 0 18px;
+    background: #c9843f;
+    border-radius: 12px;
+    color: #fff;
+    overflow: hidden;
+}
+
+.owner-cafe-icon {
+    width: 29px;
+    height: 29px;
+    border: 1px solid rgba(255, 255, 255, .3);
+    border-radius: 7px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.owner-cafe-icon i {
+    font-size: 13px;
+}
+
+.owner-cafe-name {
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.owner-cafe-info small {
+    display: block;
+    font-size: 9px;
+    opacity: .85;
+    margin-top: 2px;
+}
+
+/* Menu Owner */
+.owner-sidebar .sidebar-link {
+    font-size: 11px;
+}
+
+.owner-sidebar .sidebar-link i {
+    font-size: 13px;
+}
+
+/* Footer / Keluar */
+.owner-sidebar-footer {
+    margin-top: auto;
+}
+
+.owner-logout-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #d8c7b8;
+    text-decoration: none;
+    font-size: 11px;
+    padding: 10px 12px;
+    transition: .2s;
+}
+
+.owner-logout-link:hover {
+    color: #fff;
+}
+
+.owner-logout-link i {
+    font-size: 14px;
+}
+
+/* Responsive */
+@media (max-width: 991px) {
+    .owner-cafe-info {
+        margin-top: 10px;
+    }
+}

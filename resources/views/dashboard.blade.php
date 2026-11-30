@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@include('owner.partials.sidebar')
 
 @section('title', 'Grind Now Coffe Bar')
 

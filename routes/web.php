@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Auth\EmailVerificationLinkController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Owner\OwnerDashboardController;
 
 
 /*
@@ -40,8 +41,12 @@ Route::get('/login', function () {
 
 Route::post('/login', function () {
     // SEMENTARA: belum mengecek email/password. Nanti diganti dengan proses login sungguhan.
-    // Setelah masuk, pengguna langsung ke halaman Explore (daftar cafe).
-    // (Admin tidak lewat sini: dia dialihkan ke /admin/login. Mitra: nanti ke dashboard mitra.)
+    // Setelah masuk, pengguna langsung ke halaman Explore (daftar cafe),
+    // sedangkan pemilik cafe (owner) langsung ke Dashboard Owner.
+    if (request('role') === 'owner') {
+        return redirect()->route('owner.dashboard');
+    }
+
     return redirect()->route('explore');
 });
 
@@ -112,4 +117,33 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
     Route::view('/orders', 'admin.orders')
         ->name('orders');
+});
+
+
+// ===== 5. HALAMAN OWNER CAFE =====
+
+// Panel owner cafe terpisah dari admin. Semua URL diawali /owner dan nama diawali "owner."
+Route::redirect('/owner', '/owner/dashboard');
+
+Route::prefix('owner')->name('owner.')->group(function () {
+    Route::get('/dashboard', [OwnerDashboardController::class, 'index'])
+        ->name('dashboard');
+
+    Route::get('/kelola', [OwnerDashboardController::class, 'kelola'])
+        ->name('kelola');
+
+    Route::get('/kelolabeans', [OwnerDashboardController::class, 'kelolabeans'])
+        ->name('kelolabeans');
+
+    Route::get('/review', [OwnerDashboardController::class, 'review'])
+        ->name('review');
+
+    Route::get('/pesanan', [OwnerDashboardController::class, 'pesanan'])
+        ->name('pesanan');
+
+    Route::get('/menu', [OwnerDashboardController::class, 'menu'])
+        ->name('menu');
+
+    Route::get('/pengaturan', [OwnerDashboardController::class, 'pengaturan'])
+        ->name('pengaturan');
 });
