@@ -150,7 +150,7 @@
 {{-- ===== Rekomendasi terdekat ===== --}}
 <section class="ex-sec" data-section>
     <div class="ex-sh">
-        <div><h2>Rekomendasi Cafe Terdekat</h2><p><span data-count>{{ count($nearby) }}</span> cafe dalam radius 5 km dari lokasi Batam Center.</p></div>
+        <div><h2>Rekomendasi Cafe Terdekat</h2><p><span data-count>{{ count($nearby) }}</span> cafe dalam radius 5 km dari lokasi <span data-loc>Batam Center</span>.</p></div>
         <a href="#" class="ex-more">Lihat semua <svg class="icon"><use href="#i-right"/></svg></a>
     </div>
     <div class="ex-grid">@foreach ($nearby as $cafe)<x-cafe-card :cafe="$cafe" />@endforeach</div>

@@ -7,6 +7,21 @@
     <link rel="icon" href="{{ asset('images/logo_icon.png') }}">
     <link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/user.css') }}">
+    <style>
+        /* Dropdown lokasi di navbar */
+        .locwrap{position:relative}
+        .loc{cursor:pointer;font-family:inherit;color:inherit}
+        .loc .chev{transition:transform .15s}
+        .loc[aria-expanded="true"] .chev{transform:rotate(180deg)}
+        .loc:focus-visible{outline:2px solid #3b2620;outline-offset:2px}
+        .locmenu{position:absolute;right:0;top:calc(100% + 8px);z-index:60;min-width:200px;margin:0;padding:6px;list-style:none;border:1px solid #eae2d3;border-radius:12px;background:#fff;box-shadow:0 12px 30px rgba(59,38,32,.14)}
+        .locmenu[hidden]{display:none}
+        .locmenu button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:9px 12px;border:0;border-radius:8px;background:none;font:500 11.5px 'Plus Jakarta Sans',sans-serif;color:#3b2620;text-align:left;cursor:pointer}
+        .locmenu button:hover,.locmenu button:focus-visible{background:#f4ede2;outline:0}
+        .locmenu button[aria-selected="true"]{background:#f7ece0;font-weight:700}
+        .locmenu .tick{font-size:11px;color:#cd7f3a;opacity:0}
+        .locmenu button[aria-selected="true"] .tick{opacity:1}
+    </style>
 </head>
 <body>
 
@@ -49,7 +64,16 @@
             <input type="text" name="q" value="{{ request('q') }}" placeholder="Cari cafe, lokasi, atau menu...">
         </form>
 
-        <button class="loc" type="button"><svg class="icon"><use href="#i-pin"/></svg>Batam Center<svg class="icon"><use href="#i-down"/></svg></button>
+        <div class="locwrap">
+            <button class="loc" type="button" id="loc-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="loc-menu">
+                <svg class="icon"><use href="#i-pin"/></svg><span id="loc-label">Batam Center</span><svg class="icon chev"><use href="#i-down"/></svg>
+            </button>
+            <ul class="locmenu" id="loc-menu" role="listbox" aria-label="Pilih lokasi" hidden>
+                @foreach (['Batam Center', 'Batam Kota', 'Nagoya', 'Sekupang', 'Lubuk Baja', 'Batu Ampar'] as $place)
+                    <li><button type="button" role="option" data-v="{{ $place }}" aria-selected="{{ $loop->first ? 'true' : 'false' }}">{{ $place }}<span class="tick">✓</span></button></li>
+                @endforeach
+            </ul>
+        </div>
         <a href="{{ Route::has('profile') ? route('profile') : '#' }}" class="avatar" id="nav-avatar" title="Profil Saya" aria-label="Profil Saya"@if (auth()->check() && auth()->user()->photo) style="background:url('{{ auth()->user()->photo }}') center/cover"@endif>@if (auth()->check())@unless (auth()->user()->photo){{ collect(explode(' ', auth()->user()->name))->filter()->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->take(2)->join('') }}@endunless @else<svg class="icon" viewBox="0 0 24 24" style="font-size:15px"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>@endif</a>
     </div>
 </header>
@@ -60,6 +84,44 @@
         @yield('content')
     </div>
 </main>
+
+<script id="loc-script">
+    // Dropdown lokasi: klik tombol -> daftar muncul; pilih -> label berubah dan pilihan diingat di browser
+    (function () {
+        const KEY = 'coffenfo.location';
+        const btn = document.getElementById('loc-btn'), menu = document.getElementById('loc-menu'), label = document.getElementById('loc-label');
+        if (!btn) return;
+        const items = [...menu.querySelectorAll('button')];
+
+        function setLoc(v, save) {
+            label.textContent = v;
+            items.forEach(i => i.setAttribute('aria-selected', String(i.dataset.v === v)));
+            document.querySelectorAll('[data-loc]').forEach(el => el.textContent = v);   // teks lain di halaman ikut berubah
+            if (save) {
+                try { localStorage.setItem(KEY, v); } catch (e) {}
+                document.dispatchEvent(new CustomEvent('locationchange', { detail: v }));
+            }
+        }
+        function close() { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
+        function open()  { menu.hidden = false; btn.setAttribute('aria-expanded', 'true'); (menu.querySelector('[aria-selected="true"]') || items[0]).focus(); }
+
+        btn.addEventListener('click', e => { e.stopPropagation(); menu.hidden ? open() : close(); });
+        items.forEach(i => i.addEventListener('click', () => { setLoc(i.dataset.v, true); close(); btn.focus(); }));
+        document.addEventListener('click', e => { if (!menu.contains(e.target)) close(); });
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') close();
+            if (!menu.hidden && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+                e.preventDefault();
+                const i = items.indexOf(document.activeElement);
+                items[e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length].focus();
+            }
+        });
+
+        let saved = null;
+        try { saved = localStorage.getItem(KEY); } catch (e) {}
+        setLoc(items.some(i => i.dataset.v === saved) ? saved : 'Batam Center', false);
+    })();
+</script>
 
 @stack('scripts')
 </body>
