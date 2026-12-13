@@ -104,7 +104,7 @@ Route::middleware(['auth:sanctum', 'throttle:300,1'])->group(function (): void {
     Route::post('/v1/owner/orders/{publicId}/mark-paid', [PaymentController::class, 'markPaid'])->whereUuid('publicId');
 });
 
-foreach (['areas', 'beans', 'species', 'roast-levels', 'brew-methods', 'facilities', 'menu-categories'] as $masterType) {
+foreach (['areas', 'beans', 'species', 'roast-levels', 'brew-methods', 'serving-methods', 'facilities', 'menu-categories'] as $masterType) {
     Route::get('/v1/master/' . $masterType, [MasterDataController::class, 'index'])
         ->defaults('type', $masterType)
         ->middleware('throttle:120,1');
@@ -193,6 +193,7 @@ Route::middleware(['auth:sanctum', 'cafe_owner', 'throttle:300,1'])->prefix('/v1
     Route::prefix('cafes')->group(function (): void {
         Route::get('/', [CafeManagementController::class, 'ownerIndex']);
         Route::post('/', [CafeManagementController::class, 'ownerCreate']);
+        Route::get('/{publicId}', [CafeManagementController::class, 'ownerShow'])->whereUuid('publicId');
         Route::patch('/{publicId}', [CafeManagementController::class, 'ownerUpdate'])->whereUuid('publicId');
         Route::put('/{publicId}/accepts-orders', [CafeManagementController::class, 'setAcceptsOrders'])->whereUuid('publicId');
         Route::get('/{publicId}/menu', [CafeMenuManagementController::class, 'index'])->whereUuid('publicId');

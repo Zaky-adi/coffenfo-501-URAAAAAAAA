@@ -287,6 +287,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
     Route::get('/kelolabeans', [DashboardController::class, 'kelolabeans'])->name('kelolabeans');
     Route::get('/review', [DashboardController::class, 'review'])->name('review');
     Route::get('/laporan', [DashboardController::class, 'laporan'])->name('laporan');
+    Route::get('/owner-baru', [DashboardController::class, 'ownerBaru'])->name('owner-baru');
+    Route::post('/owner-baru', [DashboardController::class, 'storeOwner'])->name('owner-baru.store');
     Route::get('/pengaturan', [DashboardController::class, 'pengaturan'])->name('pengaturan');
     Route::view('/moderation', 'admin.moderation')->name('moderation');
     Route::view('/orders', 'admin.orders')->name('orders');
@@ -298,6 +300,14 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
 Route::redirect('/owner', '/owner/dashboard');
 
 Route::prefix('owner')->name('owner.')->middleware(['auth', 'cafe_owner'])->group(function () {
+    Route::post('/logout', function () {
+        Auth::guard('web')->logout();
+        request()->session()->invalidate();
+        request()->session()->regenerateToken();
+
+        return redirect()->route('login');
+    })->name('logout');
+    Route::get('/daftarkan-kafe', [OwnerDashboardController::class, 'daftarkanCafe'])->name('daftarkan-kafe');
     Route::get('/dashboard', [OwnerDashboardController::class, 'index'])->name('dashboard');
     Route::get('/kelola', [OwnerDashboardController::class, 'kelola'])->name('kelola');
     Route::get('/kelolabeans', [OwnerDashboardController::class, 'kelolabeans'])->name('kelolabeans');

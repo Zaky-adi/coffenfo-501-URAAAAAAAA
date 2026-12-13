@@ -105,10 +105,13 @@
     {{-- SIDEBAR FOOTER --}}
     <div class="sidebar-footer owner-sidebar-footer">
 
-        <a href="{{ route('home') }}" class="owner-logout-link">
-            <i class="bi bi-box-arrow-left"></i>
-            <span>Keluar</span>
-        </a>
+        <form method="POST" action="{{ route('owner.logout') }}">
+            @csrf
+            <button type="submit" class="owner-logout-link">
+                <i class="bi bi-box-arrow-left" aria-hidden="true"></i>
+                <span>Keluar</span>
+            </button>
+        </form>
 
     </div>
 

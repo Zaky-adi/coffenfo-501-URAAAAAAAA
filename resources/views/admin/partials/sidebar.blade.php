@@ -56,6 +56,12 @@
                 </span>
             </a>
 
+            {{-- TAMBAH OWNER KAFE --}}
+            <a href="{{ route('admin.owner-baru') }}" class="nav-link sidebar-link {{ request()->routeIs('admin.owner-baru*') ? 'active-menu' : '' }}">
+                <i class="bi bi-person-plus"></i>
+                <span>Tambah Owner Kafe</span>
+            </a>
+
             {{-- PENGATURAN --}}
             <a href="{{ route('admin.pengaturan') }}"
                class="nav-link sidebar-link

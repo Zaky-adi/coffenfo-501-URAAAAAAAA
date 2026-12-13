@@ -9,6 +9,12 @@ use Illuminate\View\View;
 
 class OwnerDashboardController extends Controller
 {
+    public function daftarkanCafe(): View
+    {
+        abort_if(DB::table('cafes')->where('owner_id', Auth::id())->whereNull('deleted_at')->exists(), 404);
+        return view('owner.dashboard.daftar-cafe');
+    }
+
     public function index(): View
     {
         $cafeInfo = [
@@ -176,13 +182,13 @@ class OwnerDashboardController extends Controller
         ];
 
         $operatingHours = [
-            ['day' => 'Senin', 'open' => '09:30', 'close' => '24:00', 'is_open' => true],
-            ['day' => 'Selasa', 'open' => '09:30', 'close' => '24:00', 'is_open' => true],
-            ['day' => 'Rabu', 'open' => '09:30', 'close' => '24:00', 'is_open' => true],
-            ['day' => 'Kamis', 'open' => '09:30', 'close' => '24:00', 'is_open' => true],
-            ['day' => 'Jumat', 'open' => '09:30', 'close' => '24:00', 'is_open' => true],
-            ['day' => 'Sabtu', 'open' => '09:30', 'close' => '24:00', 'is_open' => true],
-            ['day' => 'Minggu', 'open' => '09:30', 'close' => '24:00', 'is_open' => true],
+            ['day' => 'Senin', 'open' => '09:30', 'close' => '00:00', 'is_open' => true],
+            ['day' => 'Selasa', 'open' => '09:30', 'close' => '00:00', 'is_open' => true],
+            ['day' => 'Rabu', 'open' => '09:30', 'close' => '00:00', 'is_open' => true],
+            ['day' => 'Kamis', 'open' => '09:30', 'close' => '00:00', 'is_open' => true],
+            ['day' => 'Jumat', 'open' => '09:30', 'close' => '00:00', 'is_open' => true],
+            ['day' => 'Sabtu', 'open' => '09:30', 'close' => '00:00', 'is_open' => true],
+            ['day' => 'Minggu', 'open' => '09:30', 'close' => '00:00', 'is_open' => true],
         ];
 
         $photoSlots = [

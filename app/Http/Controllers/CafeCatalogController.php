@@ -141,7 +141,10 @@ class CafeCatalogController extends Controller
         $data['roast_levels'] = $this->relatedNames('cafe_roast_levels', 'roast_levels', 'roast_level_id', $cafe->id);
         $data['brew_methods'] = $this->relatedNames('cafe_brew_methods', 'brew_methods', 'brew_method_id', $cafe->id);
         $data['serving_methods'] = $this->relatedNames('cafe_serving_methods', 'serving_methods', 'serving_method_id', $cafe->id);
-        $data['facilities'] = $this->relatedNames('cafe_facilities', 'facilities', 'facility_id', $cafe->id);
+        $data['facilities'] = array_merge(
+            $this->relatedNames('cafe_facilities', 'facilities', 'facility_id', $cafe->id),
+            DB::table('cafe_custom_facilities')->where('cafe_id', $cafe->id)->orderBy('name')->get(['id', 'name', 'slug'])->all(),
+        );
         return $this->success($data);
     }
 
@@ -270,7 +273,7 @@ class CafeCatalogController extends Controller
 
     private function cafeItem(object $row): array
     {
-        $item = ['public_id' => $row->public_id, 'name' => $row->name, 'slug' => $row->slug, 'tagline' => $row->tagline ?? null, 'coffee_note' => $row->coffee_note ?? null, 'address' => $row->address, 'area_id' => $row->area_id, 'price_range' => (int) ($row->price_range_new ?? 2), 'avg_rating' => (float) $row->avg_rating, 'review_count' => (int) $row->review_count, 'cover_photo' => $row->cover_photo, 'latitude' => (float) $row->latitude, 'longitude' => (float) $row->longitude];
+        $item = ['public_id' => $row->public_id, 'name' => $row->name, 'slug' => $row->slug, 'tagline' => $row->tagline ?? null, 'description' => $row->description ?? null, 'coffee_note' => $row->coffee_note ?? null, 'address' => $row->address, 'area_id' => $row->area_id, 'price_range' => (int) ($row->price_range_new ?? 2), 'avg_rating' => (float) $row->avg_rating, 'review_count' => (int) $row->review_count, 'cover_photo' => $row->cover_photo, 'latitude' => (float) $row->latitude, 'longitude' => (float) $row->longitude];
         if (isset($row->distance_km)) $item['distance_km'] = round((float) $row->distance_km, 2);
         if (isset($row->featured_label)) $item['featured_label'] = $row->featured_label;
         return $item;

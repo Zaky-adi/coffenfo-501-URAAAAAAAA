@@ -30,6 +30,23 @@ class CafeManagementController extends Controller
         return $this->paginate(DB::table('cafes')->where('owner_id', $request->user()->id)->whereNull('deleted_at')->orderByDesc('id')->limit(51)->get(), 50);
     }
 
+    public function ownerShow(Request $request, string $publicId): JsonResponse
+    {
+        $cafe = DB::table('cafes')->where('public_id', $publicId)->where('owner_id', $request->user()->id)->whereNull('deleted_at')->first();
+        if (!$cafe) return $this->error('NOT_FOUND', 'Cafe tidak ditemukan.', 404);
+        $data = $this->detailByInternalId((int) $cafe->id);
+        $data['area_name'] = DB::table('areas')->where('id', $cafe->area_id)->value('name');
+        $data['opening_hours'] = DB::table('opening_hours')->where('cafe_id', $cafe->id)->orderBy('day')->get(['day', 'open_time', 'close_time', 'is_closed']);
+        $data['photos'] = DB::table('cafe_photos')->where('cafe_id', $cafe->id)->orderByDesc('is_cover')->orderBy('id')->get(['path as url', 'caption', 'is_cover']);
+        $data['facility_ids'] = DB::table('cafe_facilities')->where('cafe_id', $cafe->id)->pluck('facility_id')->map(fn ($id) => (int) $id)->all();
+        $data['bean_type_ids'] = DB::table('cafe_bean_types')->where('cafe_id', $cafe->id)->pluck('bean_type_id')->map(fn ($id) => (int) $id)->all();
+        $data['species_ids'] = DB::table('cafe_species')->where('cafe_id', $cafe->id)->pluck('species_id')->map(fn ($id) => (int) $id)->all();
+        $data['roast_level_ids'] = DB::table('cafe_roast_levels')->where('cafe_id', $cafe->id)->pluck('roast_level_id')->map(fn ($id) => (int) $id)->all();
+        $data['brew_method_ids'] = DB::table('cafe_brew_methods')->where('cafe_id', $cafe->id)->pluck('brew_method_id')->map(fn ($id) => (int) $id)->all();
+        $data['custom_facilities'] = DB::table('cafe_custom_facilities')->where('cafe_id', $cafe->id)->orderBy('name')->pluck('name')->all();
+        return $this->success($data);
+    }
+
     public function adminShow(string $publicId): JsonResponse
     {
         $cafe = DB::table('cafes')->where('public_id', $publicId)->whereNull('deleted_at')->first();
@@ -157,7 +174,9 @@ class CafeManagementController extends Controller
             'brew_method_ids' => ['sometimes', 'array'], 'brew_method_ids.*' => ['distinct', 'integer', 'exists:brew_methods,id'],
             'serving_method_ids' => ['sometimes', 'array'], 'serving_method_ids.*' => ['distinct', 'integer', 'exists:serving_methods,id'],
             'facility_ids' => ['sometimes', 'array'], 'facility_ids.*' => ['distinct', 'integer', 'exists:facilities,id'],
-            'photo_upload_ids' => ['sometimes', 'array', 'max:10'], 'photo_upload_ids.*' => ['distinct', 'uuid'],
+            'custom_facilities' => ['sometimes', 'array', 'max:20'], 'custom_facilities.*' => ['required', 'string', 'min:2', 'max:80', 'distinct'],
+            'photo_upload_ids' => ['sometimes', 'array', 'max:15'], 'photo_upload_ids.*' => ['distinct', 'uuid'],
+            'keep_photo_urls' => ['sometimes', 'array', 'max:15'], 'keep_photo_urls.*' => ['required', 'string', 'max:2048', 'distinct'],
             'cover_upload_id' => ['sometimes', 'nullable', 'uuid'],
             'opening_hours' => ['sometimes', 'array', 'max:7'],
             'opening_hours.*.day' => ['required_with:opening_hours', 'distinct', 'integer', 'between:0,6'],
@@ -169,6 +188,13 @@ class CafeManagementController extends Controller
         $unknown = array_diff(array_keys($request->all()), $allowed);
         if ($unknown !== []) abort(response()->json(['success' => false, 'error' => ['code' => 'VALIDATION_ERROR', 'message' => 'Data tidak valid.', 'details' => []], 'request_id' => (string) Str::uuid()], 422));
         $data = $request->validate($rules);
+        if (count($data['keep_photo_urls'] ?? []) + count($data['photo_upload_ids'] ?? []) > 15) {
+            abort(response()->json(['success' => false, 'error' => ['code' => 'VALIDATION_ERROR', 'message' => 'Maksimal 15 foto untuk setiap cafe.', 'details' => []], 'request_id' => (string) Str::uuid()], 422));
+        }
+        $customNames = array_map(static fn (string $name): string => mb_strtolower(trim($name)), $data['custom_facilities'] ?? []);
+        if (count($customNames) !== count(array_unique($customNames))) {
+            abort(response()->json(['success' => false, 'error' => ['code' => 'VALIDATION_ERROR', 'message' => 'Nama fasilitas tambahan tidak boleh duplikat.', 'details' => []], 'request_id' => (string) Str::uuid()], 422));
+        }
         if (array_key_exists('has_self_roasting', $data) && !array_key_exists('has_self_brewing', $data)) $data['has_self_brewing'] = $data['has_self_roasting'];
         unset($data['has_self_roasting']);
         if (isset($data['cover_upload_id']) && $data['cover_upload_id'] !== null
@@ -207,23 +233,44 @@ class CafeManagementController extends Controller
                 foreach ($data[$input] as $id) DB::table($table)->insert(['cafe_id' => $cafeId, $column => $id]);
             }
         }
+        if (array_key_exists('custom_facilities', $data)) {
+            DB::table('cafe_custom_facilities')->where('cafe_id', $cafeId)->delete();
+            $usedSlugs = [];
+            foreach ($data['custom_facilities'] as $name) {
+                $baseSlug = Str::slug($name) ?: 'fasilitas';
+                $slug = $baseSlug;
+                for ($suffix = 2; in_array($slug, $usedSlugs, true); $suffix++) $slug = $baseSlug . '-' . $suffix;
+                $usedSlugs[] = $slug;
+                DB::table('cafe_custom_facilities')->insert(['cafe_id' => $cafeId, 'name' => trim($name), 'slug' => $slug, 'created_at' => now(), 'updated_at' => now()]);
+            }
+        }
         if (array_key_exists('opening_hours', $data)) {
             DB::table('opening_hours')->where('cafe_id', $cafeId)->delete();
             foreach ($data['opening_hours'] as $hours) DB::table('opening_hours')->insert($hours + ['cafe_id' => $cafeId, 'created_at' => now(), 'updated_at' => now()]);
         }
-        if (array_key_exists('photo_upload_ids', $data)) {
-            DB::table('cafe_photos')->where('cafe_id', $cafeId)->delete();
-            $coverId = $data['cover_upload_id'] ?? ($data['photo_upload_ids'][0] ?? null);
-            if ($data['photo_upload_ids'] === []) DB::table('cafes')->where('id', $cafeId)->update(['cover_photo' => null]);
-            foreach ($data['photo_upload_ids'] as $uploadId) {
+        if (array_key_exists('photo_upload_ids', $data) || array_key_exists('keep_photo_urls', $data)) {
+            $keepUrls = $data['keep_photo_urls'] ?? [];
+            $existing = DB::table('cafe_photos')->where('cafe_id', $cafeId)->get(['path', 'is_cover']);
+            $ownedUrls = $existing->pluck('path')->all();
+            if (array_diff($keepUrls, $ownedUrls) !== []) {
+                abort(response()->json(['success' => false, 'error' => ['code' => 'INVALID_PHOTO', 'message' => 'Foto yang dipertahankan bukan milik kafe ini.', 'details' => []], 'request_id' => (string) Str::uuid()], 422));
+            }
+            DB::table('cafe_photos')->where('cafe_id', $cafeId)->whereNotIn('path', $keepUrls ?: [''])->delete();
+            $coverPath = $existing->first(fn ($photo) => $photo->is_cover && in_array($photo->path, $keepUrls, true))?->path;
+            $coverId = $data['cover_upload_id'] ?? ($coverPath ? null : ($data['photo_upload_ids'][0] ?? null));
+            foreach ($data['photo_upload_ids'] ?? [] as $uploadId) {
                 $uploadQuery = DB::table('uploads')->where('public_id', $uploadId)->where('purpose', 'cafe_photo')->where('status', 'ready')->whereNull('consumed_at');
                 if (!$admin) $uploadQuery->where('user_id', $request->user()->id);
                 $upload = $uploadQuery->first();
                 if (!$upload) abort(response()->json(['success' => false, 'error' => ['code' => 'NOT_FOUND', 'message' => 'Unggahan foto cafe tidak ditemukan atau tidak dapat digunakan.', 'details' => []], 'request_id' => (string) Str::uuid()], 404));
                 DB::table('cafe_photos')->insert(['cafe_id' => $cafeId, 'path' => $upload->url, 'is_cover' => $uploadId === $coverId, 'created_at' => now(), 'updated_at' => now()]);
                 DB::table('uploads')->where('id', $upload->id)->update(['consumed_at' => now()]);
-                if ($uploadId === $coverId) DB::table('cafes')->where('id', $cafeId)->update(['cover_photo' => $upload->url]);
+                if ($uploadId === $coverId) $coverPath = $upload->url;
             }
+            $coverPath ??= $keepUrls[0] ?? null;
+            DB::table('cafes')->where('id', $cafeId)->update(['cover_photo' => $coverPath, 'updated_at' => now()]);
+            if ($coverPath) DB::table('cafe_photos')->where('cafe_id', $cafeId)->update(['is_cover' => false]);
+            if ($coverPath) DB::table('cafe_photos')->where('cafe_id', $cafeId)->where('path', $coverPath)->update(['is_cover' => true]);
         }
     }
 

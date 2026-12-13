@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -17,6 +18,7 @@ class MasterDataController extends Controller
         'species' => ['table' => 'coffee_species', 'name_max' => 60, 'slug_max' => 60, 'icon' => false, 'ordered' => true],
         'roast-levels' => ['table' => 'roast_levels', 'name_max' => 60, 'slug_max' => 60, 'icon' => false, 'ordered' => true],
         'brew-methods' => ['table' => 'brew_methods', 'name_max' => 60, 'slug_max' => 60, 'icon' => false, 'ordered' => true],
+        'serving-methods' => ['table' => 'serving_methods', 'name_max' => 60, 'slug_max' => 60, 'icon' => false, 'active' => false, 'ordered' => false],
         'facilities' => ['table' => 'facilities', 'name_max' => 255, 'slug_max' => 255, 'icon' => true, 'ordered' => true],
         'menu-categories' => ['table' => 'menu_categories', 'name_max' => 255, 'slug_max' => 255, 'icon' => true, 'ordered' => true],
     ];
@@ -24,8 +26,11 @@ class MasterDataController extends Controller
     public function index(string $type): JsonResponse
     {
         $config = $this->config($type);
-        $query = DB::table($config['table'])->where('is_active', true);
-        if (!empty($config['ordered'])) {
+        $query = DB::table($config['table']);
+        if (($config['active'] ?? Schema::hasColumn($config['table'], 'is_active')) && Schema::hasColumn($config['table'], 'is_active')) {
+            $query->where('is_active', true);
+        }
+        if (($config['ordered'] ?? false) && Schema::hasColumn($config['table'], 'sort_order')) {
             $query->orderBy('sort_order');
         }
         $rows = $query->orderBy('name')->get();
@@ -40,7 +45,7 @@ class MasterDataController extends Controller
             if (!empty($config['icon'])) {
                 $item['icon'] = $row->icon;
             }
-            if (!empty($config['ordered'])) {
+            if (($config['ordered'] ?? false) && Schema::hasColumn($config['table'], 'sort_order')) {
                 $item['sort_order'] = (int) $row->sort_order;
             }
             return $item;

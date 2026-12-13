@@ -147,7 +147,8 @@ html{scroll-behavior:smooth}
 .meta span.p{display:inline-flex;align-items:center;gap:4px}
 .meta span.p>.icon{width:13.6px;height:13.6px}
 .desc{font-size:11.5px;color:#5b4d42;margin-bottom:20px}
-.rule{border:0;border-top:1px solid var(--line);margin-bottom:24px}
+.rule{border:0;border-top:1px solid var(--line);margin:16px 0 24px}
+.cafe-about-rule{width:100%;margin:24px auto}
 
 /* dua kolom */
 .detail{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:28px;align-items:start}
@@ -156,6 +157,7 @@ html{scroll-behavior:smooth}
 .know dl{display:grid;grid-template-columns:120px 1fr;gap:9px 10px}
 .know dt{color:var(--muted)}.know dd{font-weight:700}
 .know p{margin-top:12px;color:var(--muted)}
+.cafe-about p{margin:0;color:#5b4d42;line-height:1.7}
 .tabs-d{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#f1ebe0;border-radius:10px;padding:4px;margin:20px 0 26px}
 .tabs-d a{text-align:center;padding:9px;border-radius:7px;font-size:11px;font-weight:600;color:var(--muted)}
 .tabs-d a.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(59,38,32,.1)}

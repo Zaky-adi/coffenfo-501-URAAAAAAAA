@@ -99,4 +99,9 @@ class BeanController extends Controller
     {
         DB::table('audit_logs')->insert(['actor_user_id' => $request->user()->id, 'actor_role' => $request->user()->role, 'action' => $action, 'entity_type' => 'bean', 'entity_id' => $id, 'ip_address' => $request->ip(), 'user_agent' => substr((string) $request->userAgent(), 0, 255), 'metadata' => json_encode($metadata, JSON_THROW_ON_ERROR), 'created_at' => now()]);
     }
+
+    private function success(mixed $data): JsonResponse
+    {
+        return response()->json(['success' => true, 'data' => $data, 'request_id' => (string) Str::uuid()]);
+    }
 }

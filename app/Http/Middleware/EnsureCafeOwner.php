@@ -14,6 +14,10 @@ class EnsureCafeOwner
             if (!$request->expectsJson()) return redirect()->route('login')->withErrors(['login' => 'Akses ditolak.']);
             return response()->json(['success' => false, 'error' => ['code' => 'FORBIDDEN', 'message' => 'Akses ditolak.', 'details' => []], 'request_id' => (string) Str::uuid()], 403);
         }
+        if (!$request->is('api/*') && !$request->routeIs('owner.daftarkan-kafe')
+            && !\Illuminate\Support\Facades\DB::table('cafes')->where('owner_id', $request->user()->id)->whereNull('deleted_at')->exists()) {
+            return redirect()->route('owner.daftarkan-kafe');
+        }
         return $next($request);
     }
 }

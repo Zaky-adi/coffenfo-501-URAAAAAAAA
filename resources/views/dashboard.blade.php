@@ -73,8 +73,11 @@
         <a href="{{ route('checkout') }}" class="btn-o" data-open="cart"><svg class="icon"><use href="#i-cart"/></svg>Pesanan</a>
     </div>
 </div>
-<p class="desc">{{ $cafe['about'] }}</p>
-<hr class="rule">
+<section class="know cafe-about">
+    <h3><svg class="icon"><use href="#i-cup"/></svg>Deskripsi Cafe</h3>
+    <p id="cafe-description">{{ $cafe['about'] }}</p>
+</section>
+<hr class="rule cafe-about-rule">
 
 <div class="detail">
     {{-- ===== Kolom kiri ===== --}}
@@ -371,7 +374,7 @@
                 get(`/cafes/${cafeId}/reviews?per_page=3`), get(`/cafes/${cafeId}/rating-summary`)
             ]);
             document.querySelector('.d-head h1').textContent = cafe.name;
-            document.querySelector('.desc').textContent = cafe.description || '';
+            document.getElementById('cafe-description').textContent = cafe.description || 'Deskripsi cafe belum tersedia.';
             document.querySelector('.d-head .score').lastChild.textContent = Number(cafe.avg_rating || 0).toFixed(1);
             document.querySelector('.d-head .meta span:nth-child(2)').textContent = `${cafe.review_count} ulasan`;
             document.querySelector('.d-head .meta .p').lastChild.textContent = cafe.address || '';

@@ -3,7 +3,7 @@
 @section('title', 'Kelola Cafe')
 
 @section('content')
-<div class="admin-shell">
+<div class="admin-shell" id="owner-cafe-management" data-cafe-public-id="">
     {{-- OWNER SIDEBAR --}}
     @include('owner.partials.sidebar')
 
@@ -33,6 +33,8 @@
             </div>
         </header>
 
+        <div class="owner-content container-fluid pt-0 owner-profile-message-wrap"><div class="alert d-none" id="cafeProfileMessage" role="status" aria-live="polite"></div></div>
+
         {{-- CONTENT --}}
         <div class="owner-content container-fluid">
             {{-- PAGE TITLE & ACTIONS --}}
@@ -46,11 +48,11 @@
 
                 <div class="owner-head-actions">
                     <button type="button" class="btn-owner-outline" id="previewCafeBtn">
-                        <i class="bi bi-eye"></i>
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M1.333 8C1.333 8 4 3.333 8 3.333S14.667 8 14.667 8 12 12.667 8 12.667 1.333 8 1.333 8Z" stroke="#2A1A10" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="8" r="2" stroke="#2A1A10" stroke-width="1.2"/></svg>
                         <span>Pratinjau halaman</span>
                     </button>
                     <button type="button" class="btn-owner-green" id="saveCafeChangesBtn">
-                        <i class="bi bi-check-lg"></i>
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m3.333 8 3.334 3.333 6-6.666" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                         <span>Simpan perubahan</span>
                     </button>
                 </div>
@@ -76,11 +78,7 @@
 
                                     <div class="col-12 col-md-6">
                                         <label for="cafeCategory" class="owner-field-label">Kategori</label>
-                                        <select id="cafeCategory" class="form-select owner-field-input">
-                                            @foreach ($categories as $category)
-                                                <option value="{{ $category }}" @selected($cafe['category'] === $category)>{{ $category }}</option>
-                                            @endforeach
-                                        </select>
+                                        <input type="text" id="cafeCategory" class="form-control owner-field-input" value="{{ $cafe['category'] }}" maxlength="160" placeholder="Contoh: Kopi spesialti">
                                     </div>
 
                                     <div class="col-12">
@@ -121,21 +119,19 @@
 
                                 <div class="owner-hours-list">
                                     @foreach ($operatingHours as $index => $row)
-                                        <div class="owner-hours-row" data-day-row>
+                                        <div class="owner-hours-row" data-day-row data-day="{{ ($index + 1) % 7 }}">
                                             <div class="owner-hours-day">{{ $row['day'] }}</div>
 
                                             <div class="owner-hours-times">
-                                                <input type="text"
+                                                <input type="time" lang="en-US" step="60"
                                                        class="form-control owner-time-input"
                                                        value="{{ $row['open'] }}"
-                                                       aria-label="Jam buka {{ $row['day'] }}"
-                                                       maxlength="5">
+                                                       aria-label="Jam buka {{ $row['day'] }}">
                                                 <span class="owner-time-sep">&ndash;</span>
-                                                <input type="text"
+                                                <input type="time" lang="en-US" step="60"
                                                        class="form-control owner-time-input"
                                                        value="{{ $row['close'] }}"
-                                                       aria-label="Jam tutup {{ $row['day'] }}"
-                                                       maxlength="5">
+                                                       aria-label="Jam tutup {{ $row['day'] }}">
                                             </div>
 
                                             <div class="owner-hours-toggle">
@@ -148,6 +144,16 @@
                                         </div>
                                     @endforeach
                                 </div>
+                            </section>
+
+                            <section class="owner-card">
+                                <div class="owner-card-head mb-3"><h5>Metode seduh</h5></div>
+                                <div class="owner-facility-list" id="coffeeBrewMethodChips" aria-label="Metode seduh"></div>
+                            </section>
+                            <section class="owner-card">
+                                <div class="owner-card-head mb-3"><h5>Cita rasa</h5></div>
+                                <label for="coffeeNote" class="owner-field-label">Catatan cita rasa</label>
+                                <textarea id="coffeeNote" rows="3" maxlength="2000" class="form-control owner-field-textarea" placeholder="Contoh: notes cokelat, karamel, dan citrus"></textarea>
                             </section>
                         </div>
                     </div>
@@ -172,9 +178,10 @@
                                 <label for="cafePhotoInput" class="owner-upload-dropzone" id="cafeUploadZone">
                                     <i class="bi bi-upload"></i>
                                     <strong>Unggah foto baru</strong>
-                                    <small>JPG atau PNG, maks. 5 MB</small>
-                                    <input type="file" id="cafePhotoInput" accept="image/png,image/jpeg" multiple hidden>
+                                    <small>JPG, PNG, atau WEBP · maks. 5 MB per foto · maksimal 15 foto</small>
+                                    <input type="file" id="cafePhotoInput" accept="image/jpeg,image/png,image/webp" multiple hidden>
                                 </label>
+                                <small class="text-muted d-block mt-2" id="cafePhotoStatus" aria-live="polite"></small>
                             </section>
 
                             {{-- CARD: FASILITAS --}}
@@ -195,6 +202,39 @@
                                     @endforeach
                                 </div>
                             </section>
+
+                            <section class="owner-card">
+                                <div class="owner-card-head mb-3"><h5>Jenis beans</h5></div>
+                                <div class="owner-facility-list" id="coffeeBeanTypeChips" aria-label="Jenis beans"></div>
+                            </section>
+                            <section class="owner-card">
+                                <div class="owner-card-head mb-3"><h5>Asal beans</h5></div>
+                                <div class="owner-facility-list" id="coffeeSpeciesChips" aria-label="Asal beans"></div>
+                            </section>
+                            <section class="owner-card">
+                                <div class="owner-card-head mb-3"><h5>Tingkat roasting</h5></div>
+                                <div class="owner-facility-list" id="coffeeRoastLevelChips" aria-label="Tingkat roasting"></div>
+                            </section>
+
+                            <div class="modal fade" id="addCustomFacilityModal" tabindex="-1" aria-labelledby="addCustomFacilityTitle" aria-hidden="true">
+                                <div class="modal-dialog modal-dialog-centered">
+                                    <div class="modal-content owner-modal-content">
+                                        <div class="modal-header border-0 pb-1">
+                                            <div><h5 class="modal-title fw-bold" id="addCustomFacilityTitle">Tambah fasilitas</h5><small class="text-muted">Tambahkan fasilitas khusus untuk cafe ini.</small></div>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                                        </div>
+                                        <div class="modal-body pt-3">
+                                            <label for="customFacilityName" class="owner-field-label">Nama fasilitas</label>
+                                            <input id="customFacilityName" class="form-control owner-field-input" maxlength="80" minlength="2" required placeholder="Contoh: Ruang meeting">
+                                            <small class="text-muted d-block mt-2">Fasilitas ini hanya ditambahkan ke cafe kamu.</small>
+                                        </div>
+                                        <div class="modal-footer border-0 pt-0">
+                                            <button type="button" class="btn-owner-outline" data-bs-dismiss="modal">Batal</button>
+                                            <button type="button" class="btn-owner-green" id="addCustomFacilityButton"><i class="bi bi-plus-lg" aria-hidden="true"></i> Tambahkan</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
 
                             {{-- CARD: STATUS CAFE --}}
                             <section class="owner-card">
@@ -232,6 +272,46 @@
             </form>
         </div>
     </main>
+</div>
+
+<div class="modal fade owner-photo-gallery-modal" id="cafePhotosModal" tabindex="-1" aria-labelledby="cafePhotosTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-content owner-modal-content">
+            <div class="modal-header border-0 pb-1">
+                <div><h5 class="modal-title fw-bold" id="cafePhotosTitle">Foto Cafe</h5><small class="text-muted" id="cafePhotosCount"></small></div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup galeri"></button>
+            </div>
+            <div class="modal-body pt-3">
+                <div class="owner-photo-gallery-layout">
+                    <button type="button" class="owner-photo-gallery-arrow" id="cafePhotosPrev" aria-label="Foto sebelumnya"><i class="bi bi-chevron-left"></i></button>
+                    <div class="owner-photo-gallery-grid" id="cafePhotosGalleryGrid"></div>
+                    <button type="button" class="owner-photo-gallery-arrow" id="cafePhotosNext" aria-label="Foto berikutnya"><i class="bi bi-chevron-right"></i></button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="photoLimitWarningModal" tabindex="-1" aria-labelledby="photoLimitWarningTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content owner-modal-content">
+            <div class="modal-header border-0 pb-1">
+                <div>
+                    <h5 class="modal-title fw-bold" id="photoLimitWarningTitle">Batas maksimal 15 foto</h5>
+                    <small class="text-muted" id="photoLimitWarningText"></small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body pt-3">
+                <div class="owner-photo-select-grid" id="photoLimitSelectionGrid"></div>
+                <small class="text-warning-emphasis d-block mt-3" id="photoLimitSelectionCount" aria-live="polite"></small>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn-owner-outline" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn-owner-green" id="confirmPhotoSelection" disabled>Tambahkan foto terpilih</button>
+            </div>
+        </div>
+    </div>
 </div>
 
 {{-- MODAL: PRATINJAU HALAMAN CAFE --}}
