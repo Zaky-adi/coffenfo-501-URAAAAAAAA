@@ -31,4 +31,17 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'payment' => [
+        'provider' => env('PAYMENT_PROVIDER', 'midtrans'),
+        'webhook_secrets' => [
+            env('PAYMENT_PROVIDER', 'midtrans') => env('PAYMENT_WEBHOOK_SECRET'),
+        ],
+    ],
+
+    'midtrans' => [
+        'server_key' => env('MIDTRANS_SERVER_KEY'),
+        'is_production' => (bool) env('MIDTRANS_IS_PRODUCTION', false),
+        'base_url' => env('MIDTRANS_BASE_URL'),
+    ],
+
 ];

@@ -12,7 +12,9 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use App\Notifications\RegisterVerificationNotification;
 
 class ProfileController extends Controller
 {
@@ -21,6 +23,11 @@ class ProfileController extends Controller
         $user = $request->user();
         $preferences = DB::table('user_preferences')->where('user_id', $user->id)->first();
         $points = DB::table('user_points')->where('user_id', $user->id)->value('balance') ?? 0;
+        $preferenceNames = DB::table('user_preferences as p')
+            ->leftJoin('bean_types as b', 'b.id', '=', 'p.bean_type_id')
+            ->leftJoin('roast_levels as r', 'r.id', '=', 'p.roast_level_id')
+            ->where('p.user_id', $user->id)
+            ->first(['b.name as bean_name', 'r.name as roast_name']);
 
         return $this->success([
             'public_id' => $user->public_id,
@@ -30,9 +37,14 @@ class ProfileController extends Controller
             'avatar_url' => $user->photo,
             'email_verified_at' => $user->email_verified_at?->toISOString(),
             'points_balance' => (int) $points,
+            'created_at' => $user->created_at?->toISOString(),
+            'review_count' => DB::table('reviews')->where('user_id', $user->id)->whereNull('deleted_at')->count(),
+            'wishlist_count' => DB::table('wishlists')->where('user_id', $user->id)->count(),
             'preferences' => [
                 'bean_type_id' => $preferences?->bean_type_id,
+                'bean_type' => $preferenceNames?->bean_name,
                 'roast_level_id' => $preferences?->roast_level_id,
+                'roast_level' => $preferenceNames?->roast_name,
             ],
         ]);
     }
@@ -47,6 +59,14 @@ class ProfileController extends Controller
         }
         if (array_key_exists('username', $data)) {
             $updates['username'] = $data['username'];
+        }
+        $emailChanged = isset($data['email']) && strcasecmp($data['email'], $user->email) !== 0;
+        if ($emailChanged) {
+            if (!Hash::check($data['current_password'], $user->password)) {
+                return $this->error('VALIDATION_ERROR', 'Kata sandi saat ini tidak benar.', 422, [['field' => 'current_password', 'message' => 'Kata sandi saat ini tidak benar.']]);
+            }
+            $updates['email'] = $data['email'];
+            $updates['email_verified_at'] = null;
         }
         if (array_key_exists('photo_upload_id', $data)) {
             $updates['photo'] = null;
@@ -68,6 +88,14 @@ class ProfileController extends Controller
 
         if ($updates !== []) {
             $user->forceFill($updates)->save();
+        }
+
+        if ($emailChanged) {
+            $rawToken = Str::random(60);
+            DB::table('user_tokens')->where('user_id', $user->id)->where('type', 'email_verify')->whereNull('used_at')->update(['used_at' => now()]);
+            DB::table('user_tokens')->insert(['user_id' => $user->id, 'type' => 'email_verify', 'token_hash' => hash('sha256', $rawToken), 'expires_at' => now()->addHours(24), 'ip_address' => $request->ip()]);
+            try { $user->notify(new RegisterVerificationNotification($rawToken)); }
+            catch (\Throwable $exception) { Log::warning('Email-change verification could not be delivered.', ['exception' => $exception::class]); }
         }
 
         return $this->show($request);
@@ -97,6 +125,12 @@ class ProfileController extends Controller
                 ->update(['push_token' => null, 'push_enabled' => false, 'updated_at' => now()]);
             $this->audit($user, 'password.change', $request);
         });
+
+        if ($request->hasSession()) {
+            \Illuminate\Support\Facades\Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
 
         return $this->success(['message' => 'Kata sandi berhasil diubah. Silakan masuk kembali.']);
     }
@@ -155,6 +189,12 @@ class ProfileController extends Controller
                 DB::table($table)->where('user_id', $user->id)->delete();
             }
         });
+
+        if ($request->hasSession()) {
+            \Illuminate\Support\Facades\Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
 
         return response()->json(['success' => true, 'data' => ['message' => 'Akun berhasil dihapus.'], 'request_id' => (string) Str::uuid()]);
     }

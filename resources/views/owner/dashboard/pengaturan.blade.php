@@ -45,7 +45,7 @@
                 </div>
             </div>
 
-            <form id="ownerSettingsForm" onsubmit="return false;">
+            <form id="ownerSettingsForm" data-cafe-id="{{ $cafePublicId ?? '' }}" onsubmit="return false;">
                 <div class="owner-settings-layout">
                     {{-- LEFT SETTINGS NAVIGATION --}}
                     <div class="owner-settings-sidebar-col">
@@ -202,7 +202,11 @@
                             <div>
                                 <label for="qrisMerchantName" class="owner-field-label">Nama merchant QRIS</label>
                                 <input type="text" id="qrisMerchantName" class="form-control owner-field-input" value="{{ $paymentSettings['qris_merchant'] }}">
+                                <small class="text-muted">QRIS aktif akan diproses melalui Midtrans.</small>
                             </div>
+                            @unless($cafePublicId)
+                                <p class="text-danger mt-3 mb-0">Daftarkan kafe terlebih dahulu untuk menyimpan metode pembayaran.</p>
+                            @endunless
                         </section>
 
                         {{-- 3. PENGATURAN PESANAN --}}
@@ -382,8 +386,8 @@
             <div class="owner-success-badge">
                 <i class="bi bi-check-lg"></i>
             </div>
-            <h3 class="owner-success-title">Perubahan Tersimpan !</h3>
-            <p class="owner-success-subtitle">Profil Berhasil Diubah !</p>
+            <h3 class="owner-success-title">Metode Pembayaran Tersimpan</h3>
+            <p class="owner-success-subtitle">QRIS kafe berhasil diperbarui.</p>
         </div>
     </div>
 </div>

@@ -7,6 +7,7 @@ use App\Http\Requests\LoginRequest;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -254,6 +255,8 @@ class LoginController extends Controller
         ]);
 
         if ($platform === 'web') {
+            Auth::guard('web')->login($result['user']);
+            $request->session()->regenerate();
             $response->withCookie(cookie(
                 'refresh_token',
                 $result['refresh_token'],
@@ -292,7 +295,7 @@ class LoginController extends Controller
     {
         return $this->errorResponse(
             'UNAUTHENTICATED',
-            'Email/username atau kata sandi salah.',
+            'Email atau password salah.',
             401,
             [],
             $requestId,

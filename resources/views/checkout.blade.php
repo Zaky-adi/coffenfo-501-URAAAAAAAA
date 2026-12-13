@@ -6,7 +6,7 @@
 @section('header')
 <header class="co-bar">
     <div class="wrap co-bar-in">
-        <a href="{{ url('/') }}" class="co-logo"><img src="{{ asset('images/logo_icon.png') }}" alt="">Coffenfo</a>
+        <a href="{{ url('/') }}" class="co-logo"><img src="{{ asset('images/coffenfo-logo.jpg') }}" alt="">Coffenfo</a>
         <ol class="co-steps">
             <li class="done"><svg class="icon"><use href="#co-check"/></svg>Keranjang</li>
             <i></i>
@@ -21,28 +21,12 @@
 
 @section('content')
 @php
-    // ----- Data contoh. Nanti diambil dari keranjang (session / database). -----
-    // [nama, deskripsi, harga satuan, jumlah, slug foto]
-    $items = [
-        ['Manual Brew in House Beans', 'Signature house selection designed for balance clarity', 45000, 1, 'manual-brew'],
-        ['Salted Egg Chicken',         '',                                                        45000, 1, 'salted-egg'],
-    ];
-    $cafeName = 'Grind Now Coffe Bar';
-    $taxRate  = 0.10;
-
-    $subtotal = collect($items)->sum(fn ($i) => $i[2] * $i[3]);
-    $tax      = (int) round($subtotal * $taxRate);
-    $total    = $subtotal + $tax;
+    $items = [];
+    $cafeName = 'Memuat keranjang…';
+    $subtotal = $tax = $total = 0;
     $rp       = fn ($n) => 'Rp ' . number_format($n, 0, ',', '.');
     $payUrl   = Route::has('checkout.pay') ? route('checkout.pay') : '#';
 
-    // [kode, judul, ikon, label kecil, teks bantuan, tulisan tombol]
-    $methods = [
-        ['ewallet', 'E-Wallet (QRIS / GoPay / OVO / ShopeePay)',      'co-scan', ['QRIS', 'GoPay', 'OVO', 'ShopeePay'],
-         'Scan QR atau lanjutkan ke e-wallet setelah menekan Bayar Sekarang.',             'Bayar Sekarang'],
-        ['bank',    'Transfer Bank / Virtual Account (BCA / Mandiri / BNI)', 'co-bank', ['BCA', 'Mandiri', 'BNI'],
-         'Nomor Virtual Account akan dibuat setelah kamu menekan Buat Pesanan.',           'Buat Pesanan'],
-    ];
 @endphp
 
 {{-- Ikon khusus halaman ini --}}
@@ -53,6 +37,7 @@
     <symbol id="co-scan" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M4 12h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
     <symbol id="co-bank" viewBox="0 0 24 24"><path d="M3 9l9-5 9 5M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="co-table" viewBox="0 0 24 24"><path d="M4 9h16M6 9v10M18 9v10M8 9V6h8v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="co-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
     <symbol id="co-cup" viewBox="0 0 24 24"><path d="M4 9h13v5a5 5 0 01-5 5H9a5 5 0 01-5-5V9zM17 10h1.5a2.5 2.5 0 010 5H17M8 3v3M12 3v3" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="co-tick" viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="co-arrow-l" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -64,7 +49,7 @@
     .co-bar{background:#fff;border-bottom:1px solid #eae2d3}
     .co-bar-in{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:64px}
     .co-logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px}
-    .co-logo img{width:24px;height:24px;object-fit:contain}
+    .co-logo img{width:32px;height:32px;object-fit:contain}
     .co-steps{display:flex;align-items:center;gap:14px;list-style:none;font-size:10.5px;color:#8a7f74}
     .co-steps li{display:flex;align-items:center;gap:7px}
     .co-steps i{display:block;width:46px;height:1px;background:#d9d0c0}
@@ -96,6 +81,7 @@
     .co-seg input:checked + span{background:#3b2620;color:#fff}
     .co-seg input:focus-visible + span{outline:2px solid #cd7f3a;outline-offset:2px}
     .co-field label{display:block;font-size:10.5px;font-weight:700;margin-bottom:7px}
+    .co-field + .co-field{margin-top:16px}
     .co-input{display:flex;align-items:center;gap:10px;border:1px solid #eae2d3;border-radius:9px;background:#fffdf8;padding:0 14px;height:42px}
     .co-input .icon{font-size:15px;color:#5b4d42}
     .co-input input{flex:1;border:0;background:none;font:12px 'Plus Jakarta Sans',sans-serif;color:#3b2620;outline:0}
@@ -183,7 +169,7 @@
         <h1>Checkout Pesanan</h1>
         <p>Kopi pilihanmu, tinggal satu langkah lagi. Cek pesanan dan pilih pembayaran.</p>
     </div>
-    <span class="co-shop"><svg class="icon"><use href="#co-cup"/></svg>{{ $cafeName }}</span>
+    <span class="co-shop" id="co-shop"><svg class="icon"><use href="#co-cup"/></svg>{{ $cafeName }}</span>
 </div>
 
 <form method="post" action="{{ $payUrl }}" class="co-grid" id="co-form">
@@ -197,9 +183,13 @@
                 <label><input type="radio" name="type" value="dine-in" checked><span>Makan di Tempat (Dine-in)</span></label>
                 <label><input type="radio" name="type" value="takeaway"><span>Bawa Pulang (Takeaway)</span></label>
             </div>
+            <div class="co-field">
+                <label for="customer-name">Nama Pemesan</label>
+                <div class="co-input"><svg class="icon"><use href="#co-user"/></svg><input type="text" id="customer-name" name="customer_name" value="{{ auth()->user()->name }}" autocomplete="name" minlength="2" maxlength="80" required></div>
+            </div>
             <div class="co-field" id="table-field">
                 <label for="table">Nomor Meja</label>
-                <div class="co-input"><svg class="icon"><use href="#co-table"/></svg><input type="text" id="table" name="table" value="12" inputmode="numeric" maxlength="3"></div>
+                <div class="co-input"><svg class="icon"><use href="#co-table"/></svg><input type="text" id="table" name="table" inputmode="numeric" maxlength="10"></div>
                 <small class="co-hint">Lihat nomor meja di tempat kamu duduk.</small>
             </div>
         </section>
@@ -234,30 +224,29 @@
 
     {{-- ===== Kanan ===== --}}
     <div>
-        <section class="co-card">
+        <section class="co-card" id="co-payment-card">
             <h3>Metode pembayaran</h3>
-            @foreach ($methods as [$code, $title, $icon, $tags, $help, $btn])
-                <label class="co-pay">
-                    <input type="radio" name="method" value="{{ $code }}" data-btn="{{ $btn }}" required>
-                    <span class="dot"></span>
-                    <span class="t">{{ $title }}</span>
-                    <svg class="icon"><use href="#{{ $icon }}"/></svg>
-                    <span class="more">
-                        <span class="tags">@foreach ($tags as $t)<em>{{ $t }}</em>@endforeach</span>
-                        <small>{{ $help }}</small>
-                    </span>
-                </label>
-            @endforeach
+            <p class="co-hint" id="co-qris-status">Memuat metode pembayaran...</p>
+            <label class="co-pay" id="co-qris-option" hidden>
+                <input type="radio" name="method" value="qris" data-btn="Buat Pesanan" checked required>
+                <span class="dot"></span>
+                <span class="t">QRIS</span>
+                <svg class="icon"><use href="#co-scan"/></svg>
+                <span class="more">
+                    <span class="tags"><em>QRIS</em></span>
+                    <small id="co-qris-help"></small>
+                </span>
+            </label>
         </section>
 
         <section class="co-card co-sum">
             <h3>Rincian pembayaran</h3>
             <div><span>Subtotal</span><b id="co-sub">{{ $rp($subtotal) }}</b></div>
-            <div><span>Tax &amp; Service {{ (int) ($taxRate * 100) }}%</span><b id="co-tax">{{ $rp($tax) }}</b></div>
+            <div><span>Biaya layanan</span><b id="co-tax">{{ $rp($tax) }}</b></div>
             <div class="tot"><span>Total Payment</span><b id="co-total">{{ $rp($total) }}</b></div>
         </section>
 
-        <button type="submit" class="co-submit" id="co-submit"><span id="co-label">Bayar Sekarang</span> (<span id="co-btn-total">{{ $rp($total) }}</span>) <svg class="icon"><use href="#co-arrow-r"/></svg></button>
+        <button type="submit" class="co-submit" id="co-submit" disabled><span id="co-label">Buat Pesanan</span> (<span id="co-btn-total">{{ $rp($total) }}</span>) <svg class="icon"><use href="#co-arrow-r"/></svg></button>
         <p class="co-safe"><svg class="icon"><use href="#co-shield"/></svg>Pembayaran digital aman &amp; terenkripsi</p>
     </div>
 </form>
@@ -270,7 +259,8 @@
         <div class="co-ok"><svg class="icon"><use href="#co-tick"/></svg></div>
         <small class="co-ord" id="co-ord">PESANAN #OX-1051</small>
         <h2 id="co-done-title">Pesananmu berhasil dibuat!</h2>
-        <p>Barista sedang menyiapkan pesananmu. Kamu akan mendapat notifikasi saat pesanan siap diambil.</p>
+        <p id="co-done-message">Pesananmu sedang diproses.</p>
+        <img id="co-qr" alt="QR pembayaran" hidden style="max-width:220px;margin:16px auto">
         <div class="co-info"><div><small>Estimasi siap</small><b>12–15 menit</b></div><div><small>Total pembayaran</small><b id="co-done-total">{{ $rp($total) }}</b></div></div>
         <a href="{{ route('explore') }}" class="co-go" id="co-go">Kembali jelajahi cafe <svg class="icon"><use href="#co-arrow-r"/></svg></a>
     </div>
@@ -278,9 +268,21 @@
 
 <script id="checkout-js">
     (function () {
-        const TAX = {{ $taxRate }};
         const rp = n => 'Rp ' + n.toLocaleString('id-ID');
         const $ = id => document.getElementById(id);
+        const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+        const idempotencyKey = crypto.randomUUID();
+        let cart = { items: [], cafe: null };
+        let paymentReady = false;
+        const api = async (url, method = 'GET', body = undefined, headers = {}) => {
+            const response = await fetch(url, { method, credentials: 'same-origin', headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+            const data = await response.json();
+            if (!response.ok || !data.success) {
+                const validationMessage = Object.values(data.errors || {}).flat()[0];
+                throw new Error(data.error?.message || validationMessage || data.message || 'Permintaan gagal.');
+            }
+            return data.data;
+        };
 
         // --- Dine-in / Takeaway: nomor meja hanya untuk dine-in ---
         const tableField = $('table-field'), tableInput = $('table');
@@ -289,29 +291,52 @@
             if (r.checked) { tableField.hidden = !dine; tableInput.required = dine; }
         }));
 
-        // --- Ringkasan: ubah jumlah, hitung ulang semuanya ---
-        function recalc() {
-            let sub = 0, lines = 0;
-            document.querySelectorAll('#co-items .co-item').forEach(row => { sub += Number(row.dataset.price) * Number(row.dataset.qty); lines++; });
-            const tax = Math.round(sub * TAX), total = sub + tax;
-            $('co-sub').textContent = rp(sub);
-            $('co-tax').textContent = rp(tax);
-            $('co-total').textContent = rp(total);
-            $('co-btn-total').textContent = rp(total);
-            $('co-count').textContent = lines + ' item';
-            $('co-empty').hidden = lines > 0;
-            $('co-submit').disabled = lines === 0;
+        function renderCart() {
+            const list = $('co-items'); list.replaceChildren();
+            cart.items.forEach(item => {
+                const row = document.createElement('div'); row.className = 'co-item'; row.dataset.menuItemId = item.menu_item_id;
+                const thumb = document.createElement('div'); thumb.className = 'co-th';
+                if (item.image_url) { const image = document.createElement('img'); image.src = item.image_url; image.alt = item.name; thumb.append(image); }
+                const body = document.createElement('div'), name = document.createElement('b'); name.textContent = item.name;
+                const line = document.createElement('div'); line.className = 'co-line'; const step = document.createElement('div'); step.className = 'co-step';
+                [-1, 1].forEach(delta => { const button = document.createElement('button'); button.type = 'button'; button.dataset.step = delta; button.setAttribute('aria-label', delta < 0 ? 'Kurangi' : 'Tambah'); button.textContent = delta < 0 ? '−' : '+'; step.append(button); if (delta < 0) { const qty = document.createElement('span'); qty.className = 'co-q'; qty.textContent = item.quantity; step.append(qty); } });
+                const price = document.createElement('span'); price.className = 'co-price'; price.textContent = rp(item.line_total); line.append(step, price); body.append(name, line); row.append(thumb, body); list.append(row);
+            });
+            const subtotal = cart.subtotal || 0, fee = Number(cart.service_fee || 0), total = subtotal + fee;
+            $('co-shop').lastChild.textContent = cart.cafe?.name || 'Keranjang'; $('co-sub').textContent = rp(subtotal); $('co-tax').textContent = rp(fee); $('co-total').textContent = rp(total); $('co-btn-total').textContent = rp(total);
+            $('co-count').textContent = `${cart.items.length} item`; $('co-empty').hidden = cart.items.length > 0; $('co-submit').disabled = !cart.items.length || !paymentReady;
         }
-        document.querySelectorAll('#co-items .co-item').forEach(row => {
-            const unit = Number(row.dataset.price);
-            row.querySelectorAll('[data-step]').forEach(btn => btn.addEventListener('click', () => {
-                const qty = Math.max(0, Number(row.dataset.qty) + Number(btn.dataset.step));
-                row.dataset.qty = qty;
-                row.querySelector('.co-q').textContent = qty;
-                row.querySelector('.co-price').textContent = rp(unit * qty);
-                if (qty === 0) row.remove();
-                recalc();
-            }));
+        async function loadPaymentMethods() {
+            const status = $('co-qris-status');
+            if (!cart.cafe?.public_id) {
+                status.textContent = 'Tambahkan menu ke keranjang untuk melihat metode pembayaran.';
+                return;
+            }
+
+            try {
+                const result = await api(`/api/v1/cafes/${cart.cafe.public_id}/payment-methods`);
+                const qris = result.methods.find(method => method.method === 'qris' && method.qris_mode);
+                if (!qris) throw new Error('Kafe ini belum mengaktifkan pembayaran QRIS.');
+
+                $('co-qris-help').textContent = qris.qris_mode === 'static'
+                    ? `Bayar ke ${qris.qris_merchant_name}.`
+                    : 'Kode QRIS pembayaran dibuat setelah pesanan dikirim.';
+                $('co-qris-option').hidden = false;
+                status.hidden = true;
+                paymentReady = true;
+                renderCart();
+            } catch (error) {
+                status.textContent = error.message || 'Metode pembayaran tidak dapat dimuat.';
+                $('co-qris-option').hidden = true;
+                paymentReady = false;
+                renderCart();
+            }
+        }
+        $('co-items').addEventListener('click', async event => {
+            const button = event.target.closest('[data-step]'); if (!button) return;
+            const id = button.closest('.co-item').dataset.menuItemId, item = cart.items.find(row => String(row.menu_item_id) === id);
+            try { cart = await api(`/api/v1/cart/items/${id}`, Number(item.quantity) + Number(button.dataset.step) > 0 ? 'PUT' : 'DELETE', Number(item.quantity) + Number(button.dataset.step) > 0 ? { quantity: Number(item.quantity) + Number(button.dataset.step), note: item.note } : undefined); renderCart(); }
+            catch (error) { alert(error.message); }
         });
 
         // --- Tulisan tombol mengikuti metode pembayaran (E-Wallet: Bayar Sekarang, Transfer: Buat Pesanan) ---
@@ -322,14 +347,23 @@
         // --- Kirim pesanan: tampilkan pop-out "Pesanan berhasil" ---
         const form = $('co-form'), done = $('co-done');
         document.body.append(done);   // agar menutupi seluruh layar
-        form.addEventListener('submit', e => {
-            e.preventDefault();   // SEMENTARA: nanti kirim ke server, lalu tampilkan pop-out dari hasilnya
-            $('co-ord').textContent = 'PESANAN #OX-' + Math.floor(1000 + Math.random() * 9000);
-            $('co-done-total').textContent = $('co-total').textContent;
-            done.hidden = false;
-            document.body.style.overflow = 'hidden';
-            $('co-go').focus();
+        form.addEventListener('submit', async e => {
+            e.preventDefault(); const submit = $('co-submit'); submit.disabled = true;
+            try {
+                const method = document.querySelector('input[name="method"]:checked')?.value;
+                if (!method) throw new Error('Pilih metode pembayaran.');
+                const order = await api('/api/v1/orders', 'POST', { cafe_id: cart.cafe.public_id, customer_name: $('customer-name').value.trim(), order_type: document.querySelector('input[name="type"]:checked').value === 'dine-in' ? 'dine_in' : 'takeaway', table_number: $('table').value || null, payment_method: method, items: cart.items.map(item => ({ menu_item_id: item.menu_item_public_id, quantity: item.quantity, note: item.note })) }, { 'Idempotency-Key': idempotencyKey });
+                $('co-ord').textContent = `PESANAN ${order.order_code}`; $('co-done-total').textContent = rp(order.total_amount);
+                $('co-done-message').textContent = order.status === 'pending_payment' ? 'Selesaikan pembayaran dengan QRIS untuk melanjutkan pesanan.' : 'Pesanan menunggu konfirmasi kafe.';
+                if (method === 'qris' && order.payment?.mode === 'gateway') {
+                    const payment = await api(`/api/v1/orders/${order.public_id}/payments/qris`, 'POST', {});
+                    if (payment.qr_url) { $('co-qr').src = payment.qr_url; $('co-qr').hidden = false; }
+                }
+                done.hidden = false; document.body.style.overflow = 'hidden'; $('co-go').focus();
+                api('/api/v1/cart').then(data => { cart = data; renderCart(); }).catch(() => {});
+            } catch (error) { alert(error.message); submit.disabled = false; }
         });
+        api('/api/v1/cart').then(data => { cart = data; renderCart(); loadPaymentMethods(); }).catch(error => { $('co-empty').hidden = false; $('co-empty').textContent = error.message; $('co-qris-status').textContent = 'Keranjang tidak dapat dimuat. Coba muat ulang halaman.'; });
     })();
 </script>
 @endsection

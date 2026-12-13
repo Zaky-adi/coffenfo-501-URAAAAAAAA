@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="no-referrer">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Reset Kata Sandi Coffenfo</title>
     <style>
         body { font-family: Arial, sans-serif; background: #f5efeb; color: #3d2c24; margin: 0; padding: 24px; }
@@ -46,7 +47,7 @@
             try {
                 const response = await fetch(@json(url('/api/v1/auth/reset-password')), {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
                     body: JSON.stringify({ token, new_password: password })
                 });
                 const result = await response.json();

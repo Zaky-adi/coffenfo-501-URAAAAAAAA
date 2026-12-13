@@ -21,7 +21,7 @@ class ExistingAccountNotification extends Notification
             ->subject('Permintaan pendaftaran Coffenfo')
             ->greeting('Halo!')
             ->line('Ada permintaan pendaftaran menggunakan alamat email ini. Jika akun tersebut milik Anda, silakan masuk atau gunakan fitur lupa kata sandi.')
-            ->action('Masuk ke Coffenfo', rtrim(config('app.url'), '/') . '/login')
+            ->action('Masuk ke Coffenfo', route('login'))
             ->line('Jika Anda tidak membuat permintaan ini, abaikan email ini.');
     }
 }

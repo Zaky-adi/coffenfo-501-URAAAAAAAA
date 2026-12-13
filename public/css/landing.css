@@ -54,7 +54,7 @@ img { max-width: 100%; display: block; }
 .nav .wrap { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 72px; }
 .logo { justify-self: start; display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.25rem; }
 .logo-box {
-  width: 42px; height: 42px; flex: none; padding: 5px; overflow: hidden;
+  width: 54px; height: 54px; flex: none; padding: 0; overflow: hidden;
   display: grid; place-items: center;
   background: #fff; border: 1px solid var(--line); border-radius: 12px;
   box-shadow: 0 2px 8px rgba(46, 29, 20, .08);

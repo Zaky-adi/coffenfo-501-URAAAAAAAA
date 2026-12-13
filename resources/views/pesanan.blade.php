@@ -3,29 +3,6 @@
 @section('title', 'Semua Pesanan')
 
 @section('content')
-@php
-    // ----- Data contoh. Nanti diganti data dari database. -----
-    // items: [nama, jumlah, harga satuan, slug foto atau null]
-    $orders = [
-        ['shop' => 'Kopi Senja Nagoya',    'id' => '#CF-100718-C04', 'date' => '4 Nov 2026, 14:31',  'status' => 'Diproses',
-         'items' => [['Manual Brew in House Beans', 1, 45000, 'manual-brew'], ['Salted Egg Chicken', 1, 45000, 'salted-egg']], 'actions' => ['Lacak Pesanan']],
-        ['shop' => 'Kopi Senja Nagoya',    'id' => '#CF-091024-B17', 'date' => '3 Nov 2026, 10:07',  'status' => 'Selesai',
-         'items' => [['Es Kopi Susu Aren', 2, 28000, null]], 'actions' => ['Pesan Lagi', 'Tulis Review']],
-        ['shop' => 'Kopi Senja Nagoya',    'id' => '#CF-081011-A09', 'date' => '1 Nov 2026, 09:08',  'status' => 'Dibatalkan',
-         'items' => [['Croissant Almond', 1, 32000, null]], 'actions' => ['Pesan Lagi']],
-        ['shop' => 'Grind Now Coffee Bar', 'id' => '#CF-071902-D21', 'date' => '28 Okt 2026, 19:20', 'status' => 'Selesai',
-         'items' => [['Magic', 1, 45000, 'magic'], ['Meatballs Bolognese', 1, 46000, 'meatballs']], 'actions' => ['Pesan Lagi', 'Tulis Review']],
-        ['shop' => 'Temu Kopi',            'id' => '#CF-061555-E33', 'date' => '25 Okt 2026, 15:55', 'status' => 'Selesai',
-         'items' => [['Jungle Mint', 2, 44000, 'jungle-mint']], 'actions' => ['Pesan Lagi', 'Tulis Review']],
-        ['shop' => 'Ruang Seduh',          'id' => '#CF-051230-F12', 'date' => '20 Okt 2026, 12:30', 'status' => 'Dibatalkan',
-         'items' => [['Flat White', 1, 32000, null]], 'actions' => ['Pesan Lagi']],
-    ];
-    $statusClass = ['Diproses' => 'proc', 'Selesai' => 'done', 'Dibatalkan' => 'cancel'];
-    $actionMap   = ['Lacak Pesanan' => ['dark', '#'], 'Pesan Lagi' => ['line', route('explore')], 'Tulis Review' => ['dark', route('reviews')]];
-    $filters     = ['Semua', 'Diproses', 'Selesai', 'Dibatalkan'];
-    $rp = fn ($n) => 'Rp ' . number_format($n, 0, ',', '.');
-@endphp
-
 <style>
     /* ===== Halaman Semua Pesanan (kelas diawali "ord-") ===== */
     .ord-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin:10px 0 22px}
@@ -75,51 +52,94 @@
 </div>
 
 <div class="ord-pills" id="ord-filter">
-    @foreach ($filters as $f)
-        <button type="button" class="ord-pill {{ $loop->first ? 'on' : '' }}" data-f="{{ $f }}">{{ $f }}<i>{{ $f === 'Semua' ? count($orders) : collect($orders)->where('status', $f)->count() }}</i></button>
-    @endforeach
+    <button type="button" class="ord-pill on" data-f="Semua">Semua<i>0</i></button>
+    <button type="button" class="ord-pill" data-f="Diproses">Diproses<i>0</i></button>
+    <button type="button" class="ord-pill" data-f="Selesai">Selesai<i>0</i></button>
+    <button type="button" class="ord-pill" data-f="Dibatalkan">Dibatalkan<i>0</i></button>
 </div>
 
-<div class="ord-grid" id="ord-grid">
-    @foreach ($orders as $o)
-        <article class="ord-card" data-status="{{ $o['status'] }}">
-            <div class="ord-top">
-                <div><strong>{{ $o['shop'] }}</strong><small>{{ $o['id'] }}</small><small>{{ $o['date'] }}</small></div>
-                <span class="ord-st {{ $statusClass[$o['status']] }}">{{ $o['status'] }}</span>
-            </div>
-            @php $total = 0; @endphp
-            @foreach ($o['items'] as [$name, $qty, $price, $slug])
-                @php $total += $qty * $price; @endphp
-                <div class="ord-item">
-                    <div class="ord-th">
-                        @if ($slug && file_exists(public_path("images/menu/$slug.jpg")))<img src="{{ asset("images/menu/$slug.jpg") }}" alt="{{ $name }}">@else<svg class="icon"><use href="#i-cup"/></svg>@endif
-                    </div>
-                    <div><b>{{ $name }}</b><small>Qty {{ $qty }}</small></div>
-                    <span>{{ $rp($price) }}</span>
-                </div>
-            @endforeach
-            <div class="ord-total"><span>Total</span><b>{{ $rp($total) }}</b></div>
-            <div class="ord-acts {{ count($o['actions']) > 1 ? 'two' : '' }}">
-                @foreach ($o['actions'] as $a)<a href="{{ $actionMap[$a][1] }}" class="ord-btn {{ $actionMap[$a][0] === 'line' ? 'line' : '' }}">{{ $a }}</a>@endforeach
-            </div>
-        </article>
-    @endforeach
-</div>
-<p class="ord-empty" id="ord-empty" hidden>Belum ada pesanan dengan status ini.</p>
+<div class="ord-grid" id="ord-grid"><p class="ord-empty">Memuat riwayat pesanan...</p></div>
+<p class="ord-empty" id="ord-empty" hidden></p>
 
 <script id="orders-js">
-    // Filter status pesanan
-    const pills = document.querySelectorAll('#ord-filter .ord-pill');
-    const cards = document.querySelectorAll('#ord-grid .ord-card');
-    pills.forEach(p => p.addEventListener('click', () => {
-        pills.forEach(x => x.classList.toggle('on', x === p));
-        let shown = 0;
-        cards.forEach(c => {
-            const hide = p.dataset.f !== 'Semua' && c.dataset.status !== p.dataset.f;
-            c.hidden = hide;
-            if (!hide) shown++;
+    (() => {
+        const grid = document.getElementById('ord-grid'), empty = document.getElementById('ord-empty');
+        const pills = [...document.querySelectorAll('#ord-filter .ord-pill')];
+        const statusInfo = {
+            pending_payment: ['Menunggu Pembayaran', 'proc', 'Diproses'], waiting_confirmation: ['Menunggu Konfirmasi', 'proc', 'Diproses'],
+            processing: ['Diproses', 'proc', 'Diproses'], ready: ['Siap Diambil', 'proc', 'Diproses'],
+            completed: ['Selesai', 'done', 'Selesai'], cancelled: ['Dibatalkan', 'cancel', 'Dibatalkan']
+        };
+        let orders = [], filter = 'Semua';
+        const money = value => `Rp ${Number(value || 0).toLocaleString('id-ID')}`;
+        const date = value => value ? new Date(value).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+        async function request(url) {
+            const response = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+            let result = {}; try { result = await response.json(); } catch (_) {}
+            if (!response.ok || result.success === false) throw Object.assign(new Error(result.error?.message || 'Riwayat pesanan gagal dimuat.'), { status: response.status });
+            return result.data;
+        }
+        function make(tag, className, text) {
+            const element = document.createElement(tag); if (className) element.className = className;
+            if (text !== undefined) element.textContent = text; return element;
+        }
+        function card(order) {
+            const article = make('article', 'ord-card');
+            const top = make('div', 'ord-top'), info = make('div'), cafe = make('strong', '', order.cafe_name || 'Kafe');
+            info.append(cafe, make('small', '', order.order_code || ''), make('small', '', date(order.created_at)));
+            const [label, statusClass, group] = statusInfo[order.status] || [order.status, 'proc', 'Diproses'];
+            const badge = make('span', `ord-st ${statusClass}`, label); top.append(info, badge); article.append(top);
+            (order.items || []).forEach(item => {
+                const row = make('div', 'ord-item'), thumb = make('div', 'ord-th');
+                thumb.innerHTML = '<svg class="icon"><use href="#i-cup"></use></svg>';
+                const detail = make('div'); detail.append(make('b', '', item.item_name), make('small', '', `Qty ${item.quantity}`));
+                row.append(thumb, detail, make('span', '', money(item.unit_price))); article.append(row);
+            });
+            const total = make('div', 'ord-total'); total.append(make('span', '', 'Total'), make('b', '', money(order.total_amount))); article.append(total);
+            const actions = make('div', `ord-acts${group === 'Selesai' ? ' two' : ''}`);
+            if (group === 'Diproses') {
+                const track = make('button', 'ord-btn', 'Lacak Pesanan'); track.type = 'button'; track.dataset.track = order.public_id; actions.append(track);
+            } else {
+                const again = make('a', 'ord-btn line', 'Pesan Lagi'); again.href = @json(route('explore')); actions.append(again);
+                if (group === 'Selesai' && order.cafe_slug) { const review = make('a', 'ord-btn', 'Tulis Review'); review.href = `/cafes/${encodeURIComponent(order.cafe_slug)}/reviews`; actions.append(review); }
+            }
+            article.dataset.group = group; article.append(actions); return article;
+        }
+        function render() {
+            const visible = orders.filter(order => filter === 'Semua' || (statusInfo[order.status]?.[2] || 'Diproses') === filter);
+            grid.replaceChildren(...visible.map(card));
+            empty.hidden = visible.length > 0;
+            empty.textContent = orders.length ? 'Belum ada pesanan dengan status ini.' : 'Belum ada riwayat pesanan.';
+            pills.forEach(pill => {
+                const group = pill.dataset.f;
+                pill.querySelector('i').textContent = orders.filter(order => group === 'Semua' || (statusInfo[order.status]?.[2] || 'Diproses') === group).length;
+            });
+        }
+        pills.forEach(pill => pill.addEventListener('click', () => {
+            filter = pill.dataset.f; pills.forEach(item => item.classList.toggle('on', item === pill)); render();
+        }));
+        grid.addEventListener('click', async event => {
+            const button = event.target.closest('[data-track]'); if (!button) return;
+            button.disabled = true;
+            try {
+                const updated = await request(`/api/v1/orders/${encodeURIComponent(button.dataset.track)}`);
+                orders = orders.map(order => order.public_id === updated.public_id ? { ...order, ...updated } : order); render();
+            } catch (error) { button.textContent = error.message; }
         });
-        document.getElementById('ord-empty').hidden = shown > 0;
-    }));
+        (async () => {
+            try {
+                const pageSize = 50; let page = 1, total = Infinity;
+                while (orders.length < total) {
+                    const result = await request(`/api/v1/me/orders?page=${page}&per_page=${pageSize}`);
+                    orders.push(...(result.items || [])); total = Number(result.meta?.total || 0); page++;
+                }
+                render();
+            } catch (error) {
+                grid.replaceChildren(); empty.hidden = false;
+                empty.replaceChildren(document.createTextNode(error.status === 401 ? 'Masuk untuk melihat riwayat pesanan. ' : error.message));
+                if (error.status === 401) { const login = make('a', '', 'Masuk'); login.href = '/login'; empty.append(login); }
+            }
+        })();
+    })();
 </script>
 @endsection

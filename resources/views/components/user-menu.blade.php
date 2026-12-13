@@ -109,6 +109,10 @@ html{scroll-behavior:smooth}
 .chipbtn{display:inline-flex;align-items:center;gap:6px;border:0;background:#fff;border-radius:8px;padding:7px 12px;font-size:10px;font-weight:600;color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.12)}
 .chipbtn.on{color:var(--accent)}.chipbtn.on svg{fill:currentColor}
 .g-nav{position:absolute;right:12px;bottom:12px;display:flex;gap:8px}
+.g-nav .round{width:42px;height:42px}
+.g-nav #prev{width:25px;height:25px}
+.g-nav #next{width:25px;height:25px}
+.g-nav .round .icon{width:18px;height:18px}
 .round{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:#fff;display:grid;place-items:center;font-size:13px;color:var(--ink)}
 
 /* judul */
@@ -121,8 +125,10 @@ html{scroll-behavior:smooth}
 .btn-o{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:99px;padding:7px 14px;font-size:10.5px;font-weight:600}
 .meta{display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:10.5px;color:var(--muted)}
 .meta .score{display:inline-flex;align-items:center;gap:5px;background:#f0e2c8;color:#6b4a22;border-radius:6px;padding:4px 9px;font-weight:700}
+.meta .score>.icon{width:14px;height:14px}
 .meta b{color:var(--ink)}
 .meta span.p{display:inline-flex;align-items:center;gap:4px}
+.meta span.p>.icon{width:13.6px;height:13.6px}
 .desc{font-size:11.5px;color:#5b4d42;margin-bottom:20px}
 .rule{border:0;border-top:1px solid var(--line);margin-bottom:24px}
 
@@ -168,7 +174,7 @@ html{scroll-behavior:smooth}
 .addr-d{font-size:9.5px;color:#5b4d42;margin:4px 0 12px}
 .btn-dark{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;border-radius:8px;background:var(--ink);color:#fff;padding:10px;font-size:10.5px;font-weight:600}
 .btn-dark:hover{background:#523830}
-.hours{display:flex;gap:9px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:10px}
+.hours{display:flex;align-items:center;justify-content:center;gap:9px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:10px;text-align:left}
 .hours small{display:block;color:var(--muted);margin-top:2px}
 .fac-t{font-size:17px;margin:2px 0 -8px}
 .fac{display:grid;grid-template-columns:1fr 1fr;gap:12px 10px;font-size:10px}

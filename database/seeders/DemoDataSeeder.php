@@ -44,7 +44,7 @@ class DemoDataSeeder extends Seeder
                         'coffee_note' => 'Arabika lokal, diseduh dengan teliti.', 'address' => $index === 0 ? 'Batam Center' : 'Nagoya',
                         'area_id' => $areas[$index], 'city' => 'Batam', 'latitude' => $index === 0 ? 1.0456000 : 1.1456000,
                         'longitude' => $index === 0 ? 104.0305000 : 104.0105000, 'phone' => '62777800000' . ($index + 1),
-                        'price_range' => 'mid', 'price_range_new' => $index + 1, 'has_self_roasting' => $index === 0,
+                        'price_range' => 'mid', 'price_range_new' => $index + 1, 'has_self_brewing' => $index === 0,
                         'accepts_orders' => true, 'avg_rating' => 0, 'review_count' => 0, 'status' => 'active',
                         'is_active' => true, 'created_at' => $now, 'updated_at' => $now,
                     ]);
@@ -65,7 +65,7 @@ class DemoDataSeeder extends Seeder
             $roast = DB::table('roast_levels')->value('id'); $brew = DB::table('brew_methods')->value('id');
             $serve = DB::table('serving_methods')->value('id'); $facility = DB::table('facilities')->value('id');
             $category = DB::table('menu_categories')->value('id');
-            foreach ([[$cafe, $bean, 'cafe_beans', 'bean_type_id'], [$cafe, $species, 'cafe_species', 'species_id'], [$cafe, $roast, 'cafe_roast_levels', 'roast_level_id'], [$cafe, $brew, 'cafe_brew_methods', 'brew_method_id'], [$cafe, $serve, 'cafe_serving_methods', 'serving_method_id'], [$cafe, $facility, 'cafe_facilities', 'facility_id']] as [$cafeRow, $masterId, $pivot, $foreign]) {
+            foreach ([[$cafe, $bean, 'cafe_bean_types', 'bean_type_id'], [$cafe, $species, 'cafe_species', 'species_id'], [$cafe, $roast, 'cafe_roast_levels', 'roast_level_id'], [$cafe, $brew, 'cafe_brew_methods', 'brew_method_id'], [$cafe, $serve, 'cafe_serving_methods', 'serving_method_id'], [$cafe, $facility, 'cafe_facilities', 'facility_id']] as [$cafeRow, $masterId, $pivot, $foreign]) {
                 if ($masterId && DB::table($pivot)->where('cafe_id', $cafeRow->id)->count() === 0) DB::table($pivot)->insert(['cafe_id' => $cafeRow->id, $foreign => $masterId]);
             }
 

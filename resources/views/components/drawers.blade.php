@@ -1,22 +1,6 @@
 @php
-    // ----- Data contoh. Nanti diganti data dari database / session. -----
-    // Keranjang: [nama, deskripsi, harga satuan, jumlah, slug foto]
-    $cart = [
-        ['Manual Brew in House Beans', 'Signature house selection designed for balance clarity', 45000, 1, 'manual-brew'],
-        ['Salted Egg Chicken',         '',                                                        45000, 1, 'salted-egg'],
-    ];
+    $cart = [];
 
-    // Riwayat pesanan. items: [nama, jumlah, harga satuan, slug foto atau null]
-    $orders = [
-        ['shop' => 'Kopi Senja Nagoya', 'id' => '#CF-100718-C04', 'date' => '4 Nov 2026, 14:31', 'status' => 'Diproses',
-         'items' => [['Manual Brew in House Beans', 1, 45000, 'manual-brew'], ['Salted Egg Chicken', 1, 45000, 'salted-egg']], 'actions' => ['Lacak Pesanan']],
-        ['shop' => 'Kopi Senja Nagoya', 'id' => '#CF-091024-B17', 'date' => '3 Nov 2026, 10:07', 'status' => 'Selesai',
-         'items' => [['Es Kopi Susu Aren', 2, 28000, null]], 'actions' => ['Pesan Lagi', 'Tulis Review']],
-        ['shop' => 'Kopi Senja Nagoya', 'id' => '#CF-081011-A09', 'date' => '1 Nov 2026, 09:08', 'status' => 'Dibatalkan',
-         'items' => [['Croissant Almond', 1, 32000, null]], 'actions' => ['Pesan Lagi']],
-    ];
-    $statusClass = ['Diproses' => 'proc', 'Selesai' => 'done', 'Dibatalkan' => 'cancel'];
-    $actionMap   = ['Lacak Pesanan' => ['dark', '#'], 'Pesan Lagi' => ['line', route('explore')], 'Tulis Review' => ['dark', route('reviews')]];
     $rp = fn ($n) => 'Rp ' . number_format($n, 0, ',', '.');
 @endphp
 
@@ -48,6 +32,7 @@
     .cf-btn.line{background:#fff;color:#3b2620;border-color:#d8cdb8}
     .cf-btn.line:hover{background:#f4ede2}
     .cf-btn[aria-disabled=true]{opacity:.4;pointer-events:none}
+    .cf-btn[hidden]{display:none}
 
     /* keranjang */
     .cf-item{display:grid;grid-template-columns:84px minmax(0,1fr);gap:14px;align-items:start;padding:16px 0;border-bottom:1px solid #eae2d3}
@@ -112,7 +97,7 @@
         @endforeach
         <p class="cf-empty" id="cf-empty" hidden>Keranjangmu masih kosong.</p>
     </div>
-    <div class="cf-foot"><a href="{{ route('checkout') }}" class="cf-btn" id="cf-go">Lanjut Checkout</a></div>
+    <div class="cf-foot"><div class="cf-total"><span>Subtotal</span><b id="cf-subtotal">Rp 0</b></div><button type="button" class="cf-btn line" id="cf-clear" style="margin-bottom:8px">Kosongkan keranjang</button><a href="{{ route('checkout') }}" class="cf-btn" id="cf-go">Lanjut Checkout</a></div>
 </div>
 
 {{-- ===== Riwayat Pesanan ===== --}}
@@ -124,29 +109,8 @@
             @foreach (['Semua', 'Diproses', 'Selesai', 'Dibatalkan'] as $f)<button type="button" class="cf-pill {{ $loop->first ? 'on' : '' }}" data-f="{{ $f }}">{{ $f }}</button>@endforeach
         </div>
 
-        @foreach ($orders as $o)
-            <article class="cf-order" data-status="{{ $o['status'] }}">
-                <div class="cf-top">
-                    <div><strong>{{ $o['shop'] }}</strong><small>{{ $o['id'] }}</small><small>{{ $o['date'] }}</small></div>
-                    <span class="cf-st {{ $statusClass[$o['status']] }}">{{ $o['status'] }}</span>
-                </div>
-                @php $total = 0; @endphp
-                @foreach ($o['items'] as [$name, $qty, $price, $slug])
-                    @php $total += $qty * $price; @endphp
-                    <div class="cf-oi">
-                        <div class="cf-th">
-                            @if ($slug && file_exists(public_path("images/menu/$slug.jpg")))<img src="{{ asset("images/menu/$slug.jpg") }}" alt="{{ $name }}">@else<svg class="icon"><use href="#i-cup"/></svg>@endif
-                        </div>
-                        <div><b>{{ $name }}</b><small>Qty {{ $qty }}</small></div>
-                        <span>{{ $rp($price) }}</span>
-                    </div>
-                @endforeach
-                <div class="cf-total"><span>Total</span><b>{{ $rp($total) }}</b></div>
-                <div class="cf-acts {{ count($o['actions']) > 1 ? 'two' : '' }}">
-                    @foreach ($o['actions'] as $a)<a href="{{ $actionMap[$a][1] }}" class="cf-btn {{ $actionMap[$a][0] === 'line' ? 'line' : '' }}">{{ $a }}</a>@endforeach
-                </div>
-            </article>
-        @endforeach
+        <p class="cf-empty" id="cf-orders-empty">Riwayat pesanan akan muncul di sini.</p>
+        <div id="cf-orders-list"></div>
     </div>
     <div class="cf-tall-foot"><a href="{{ Route::has('orders') ? route('orders') : '#' }}" class="cf-btn">Lihat Semua Pesanan</a></div>
 </div>
@@ -155,23 +119,40 @@
     (function () {
         const overlay = document.getElementById('cf-ov');
         const drawers = { cart: document.getElementById('cf-cart'), orders: document.getElementById('cf-orders') };
+        const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+        const rp = n => 'Rp ' + Number(n).toLocaleString('id-ID');
+        let cart = { items: [] };
+        let returnFocus = null;
 
         // Pindahkan ke <body> supaya posisinya selalu relatif ke layar, apa pun induknya
         document.body.append(overlay, drawers.cart, drawers.orders);
 
         function openDrawer(name) {
+            if (name === 'cart') loadCart();
+            if (name === 'orders') loadOrders();
+            const target = drawers[name];
+            if (!Object.values(drawers).some(el => el.classList.contains('open'))) returnFocus = document.activeElement;
             overlay.hidden = false;
+            target.setAttribute('aria-hidden', 'false');
+            target.classList.add('open');
+            target.querySelector('button:not(:disabled), a[href], input:not(:disabled)')?.focus();
             Object.entries(drawers).forEach(([key, el]) => {
-                el.classList.toggle('open', key === name);
-                el.setAttribute('aria-hidden', key !== name);
+                if (key === name) return;
+                el.classList.remove('open');
+                el.setAttribute('aria-hidden', 'true');
             });
             document.body.style.overflow = 'hidden';
             requestAnimationFrame(() => overlay.classList.add('show'));
         }
         function closeDrawer() {
+            const activeDrawer = Object.values(drawers).find(el => el.classList.contains('open'));
+            if (!activeDrawer) return;
+            if (returnFocus?.isConnected && typeof returnFocus.focus === 'function') returnFocus.focus();
+            else document.activeElement?.blur?.();
             overlay.classList.remove('show');
             Object.values(drawers).forEach(el => { el.classList.remove('open'); el.setAttribute('aria-hidden', true); });
             document.body.style.overflow = '';
+            returnFocus = null;
             setTimeout(() => { overlay.hidden = true; }, 260);
         }
 
@@ -183,25 +164,82 @@
         });
         document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
 
-        // --- Keranjang: tombol − dan + mengubah jumlah dan harga ---
-        const rp = n => 'Rp ' + n.toLocaleString('id-ID');
-        function refreshCart() {
-            const empty = !document.querySelector('#cf-list .cf-item');
-            document.getElementById('cf-empty').hidden = !empty;
-            document.getElementById('cf-go').setAttribute('aria-disabled', empty);
+        async function loadCart() {
+            try {
+                const response = await fetch('/api/v1/cart', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+                const result = await response.json();
+                if (!response.ok || !result.success) throw new Error(result.error?.message || 'Keranjang tidak dapat dimuat.');
+                cart = result.data; renderCart();
+            } catch (error) {
+                const empty = document.getElementById('cf-empty'); empty.hidden = false; empty.textContent = error.message;
+                document.getElementById('cf-go').setAttribute('aria-disabled', 'true');
+            }
         }
-        document.querySelectorAll('#cf-list .cf-item').forEach(row => {
-            const unit = Number(row.dataset.price);
-            let qty = Number(row.dataset.qty);
-            const out = row.querySelector('.cf-q'), price = row.querySelector('.cf-price');
-            row.querySelectorAll('[data-step]').forEach(btn => btn.addEventListener('click', () => {
-                qty = Math.max(0, qty + Number(btn.dataset.step));
-                out.textContent = qty;
-                price.textContent = rp(unit * qty);
-                if (qty === 0) { row.remove(); refreshCart(); }
-            }));
+        async function loadOrders() {
+            const list = document.getElementById('cf-orders-list'), empty = document.getElementById('cf-orders-empty');
+            try {
+                const response = await fetch('/api/v1/me/orders', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+                const result = await response.json();
+                if (!response.ok || !result.success) throw new Error(result.error?.message || 'Riwayat tidak dapat dimuat.');
+                list.replaceChildren(); const items = result.data.items || []; empty.hidden = items.length > 0;
+                items.forEach(order => {
+                    const card = document.createElement('article'); card.className = 'cf-order'; card.dataset.status = order.status;
+                    const head = document.createElement('div'); head.className = 'cf-top'; const info = document.createElement('div');
+                    const cafe = document.createElement('strong'); cafe.textContent = order.cafe_name || 'Pesanan kafe';
+                    const code = document.createElement('small'); code.textContent = order.order_code;
+                    const group = ['pending_payment', 'waiting_confirmation', 'processing', 'ready'].includes(order.status) ? 'Diproses' : order.status === 'completed' ? 'Selesai' : 'Dibatalkan';
+                    card.dataset.status = group;
+                    const state = document.createElement('small'); state.textContent = `${group} · ${new Date(order.created_at).toLocaleString('id-ID')}`;
+                    info.append(cafe, code, state); head.append(info); card.append(head);
+                    (order.items || []).forEach(item => { const line = document.createElement('div'); line.className = 'cf-oi'; const name = document.createElement('b'); name.textContent = `${item.item_name} × ${item.quantity}`; const blank = document.createElement('div'); const price = document.createElement('span'); price.textContent = rp(item.line_total); line.append(name, blank, price); card.append(line); });
+                    const total = document.createElement('div'); total.className = 'cf-total'; const label = document.createElement('span'); label.textContent = 'Total'; const amount = document.createElement('b'); amount.textContent = rp(order.total_amount); total.append(label, amount); card.append(total); list.append(card);
+                });
+            } catch (error) { empty.hidden = false; empty.textContent = error.message; }
+        }
+        function renderCart() {
+            const list = document.getElementById('cf-list'), empty = document.getElementById('cf-empty');
+            list.querySelectorAll('.cf-item').forEach(row => row.remove());
+            const items = cart.items || [];
+            empty.hidden = items.length > 0;
+            document.getElementById('cf-subtotal').textContent = rp(cart.subtotal || 0);
+            document.getElementById('cf-clear').hidden = items.length === 0;
+            document.getElementById('cf-go').setAttribute('aria-disabled', String(items.length === 0));
+            items.forEach(item => {
+                const row = document.createElement('article'); row.className = 'cf-item'; row.dataset.price = item.unit_price; row.dataset.qty = item.quantity; row.dataset.menuItemId = item.menu_item_id;
+                const thumb = document.createElement('div'); thumb.className = 'cf-th';
+                if (item.image_url) { const img = document.createElement('img'); img.src = item.image_url; img.alt = item.name; thumb.append(img); }
+                const body = document.createElement('div'), name = document.createElement('b'); name.textContent = item.name;
+                const controls = document.createElement('div'); controls.className = 'cf-row';
+                const step = document.createElement('div'); step.className = 'cf-step';
+                const minus = document.createElement('button'); minus.type = 'button'; minus.dataset.step = '-1'; minus.setAttribute('aria-label', 'Kurangi'); minus.textContent = '−';
+                const qty = document.createElement('span'); qty.className = 'cf-q'; qty.textContent = item.quantity;
+                const plus = document.createElement('button'); plus.type = 'button'; plus.dataset.step = '1'; plus.setAttribute('aria-label', 'Tambah'); plus.textContent = '+';
+                step.append(minus, qty, plus);
+                const price = document.createElement('span'); price.className = 'cf-price'; price.textContent = rp(item.line_total);
+                controls.append(step, price); body.append(name, controls); row.append(thumb, body); list.insertBefore(row, empty);
+            });
+        }
+        document.getElementById('cf-list').addEventListener('click', async event => {
+            const button = event.target.closest('[data-step]'); if (!button) return;
+            const row = button.closest('.cf-item'), itemId = row.dataset.menuItemId;
+            const item = cart.items.find(entry => String(entry.menu_item_id) === itemId); if (!item) return;
+            const quantity = item.quantity + Number(button.dataset.step);
+            const response = await fetch(`/api/v1/cart/items/${itemId}`, {
+                method: quantity > 0 ? 'PUT' : 'DELETE', credentials: 'same-origin',
+                headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf },
+                ...(quantity > 0 ? { body: JSON.stringify({ quantity }) } : {})
+            });
+            const result = await response.json();
+            if (response.ok && result.success) { cart = result.data; renderCart(); }
         });
-
+        document.getElementById('cf-clear').addEventListener('click', async () => {
+            try {
+                const response = await fetch('/api/v1/cart', { method: 'DELETE', credentials: 'same-origin', headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf } });
+                const result = await response.json();
+                if (!response.ok || !result.success) throw new Error(result.error?.message || 'Keranjang tidak dapat dikosongkan.');
+                cart = result.data; renderCart();
+            } catch (error) { document.getElementById('cf-empty').textContent = error.message; }
+        });
         // --- Riwayat: filter status ---
         const pills = document.querySelectorAll('#cf-filter .cf-pill');
         pills.forEach(p => p.addEventListener('click', () => {

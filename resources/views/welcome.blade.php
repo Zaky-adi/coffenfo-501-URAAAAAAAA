@@ -18,7 +18,7 @@
     ];
     $districts = ['Batam Kota', 'Nagoya', 'Sekupang', 'Lubuk Baja', 'Batu Ampar'];
     // Link. Pakai nama route kalau ada, kalau tidak pakai URL biasa supaya tidak error.
-    $loginUrl   = route('role.select');
+    $loginUrl   = route('login');
     $exploreUrl = Route::has('explore') ? route('explore') : url('/explore');
     $partnerUrl = Route::has('partnership.store') ? route('partnership.store') : url('/partnership');
 @endphp
@@ -45,8 +45,8 @@
 <header class="nav">
     <div class="wrap">
         <a href="{{ url('/') }}" class="logo">
-            {{-- Slot logo. Taruh file logo asli di public/images/logo.png, nanti otomatis tampil. --}}
-            <span class="logo-box"><img src="{{ asset('images/logo.png') }}"></span>
+            {{-- Logo Coffenfo --}}
+            <span class="logo-box"><img src="{{ asset('images/coffenfo-logo.jpg') }}" alt="Coffenfo"></span>
             Coffenfo
         </a>
         <nav class="links">
@@ -121,7 +121,7 @@
             <div><h2>Cafe pilihan minggu ini</h2><p class="sub">Dipilih dari ulasan terbaik pengunjung Batam.</p></div>
             <a href="{{ $exploreUrl }}">Lihat semua cafe</a>
         </div>
-        <div class="cards">
+        <div class="cards" id="featured-cafes-container">
             @foreach ($cafes as $cafe)
                 <article class="cafe">
                     {{-- Foto asli kalau file ada di public/images, kalau tidak pakai warna + ikon --}}
@@ -171,9 +171,9 @@
                 </ul>
             </div>
 
-            <form class="card" method="post" action="{{ $partnerUrl }}">
+            <form class="card" id="form-kemitraan" onsubmit="return false">@csrf
                 @csrf
-                <h3>Ajukan kemitraan</h3>
+                <h3>Ajukan kemitraan</h3><div id="partner-alert" style="display:none;padding:10px 14px;border-radius:8px;font-size:12px;margin-bottom:12px;"></div>
 
                 @if (session('success'))
                     <div class="alert alert-success">{{ session('success') }}</div>
@@ -204,7 +204,7 @@
                         @endforeach
                     </select>
                 </label>
-                <button class="btn" type="submit">Ajukan kemitraan</button>
+                <button class="btn" type="button" id="btn-submit-partner">Ajukan kemitraan</button>
                 <small>Tim kami akan menghubungimu dalam 2 hari kerja.</small>
             </form>
         </div>
@@ -213,5 +213,135 @@
 
 <footer><div class="wrap"><span>© {{ date('Y') }} Coffenfo. Dibuat di Batam.</span><span>Kebijakan privasi · Syarat layanan</span></div></footer>
 
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+    try {
+        let res = await fetch("/api/v1/cafes/featured", { headers: { "Accept": "application/json" } });
+        let json = res.ok ? await res.json() : null;
+        let items = (json && json.data && json.data.length > 0) ? json.data : [];
+        if (items.length === 0) {
+            res = await fetch("/api/v1/cafes/popular", { headers: { "Accept": "application/json" } });
+            if (res.ok) {
+                json = await res.json();
+                items = json.data || [];
+            }
+        }
+        const container = document.getElementById("featured-cafes-container");
+        if (container && items.length > 0) {
+            container.innerHTML = "";
+            items.slice(0, 3).forEach(c => {
+                const art = document.createElement("article");
+                art.className = "cafe";
+                art.style.cursor = "pointer";
+                art.onclick = () => location.href = "/cafes/" + c.slug;
+                art.innerHTML = `
+                    <div class="photo" style="background:#6b4a35">
+                        <svg class="icon"><use href="#i-cup"/></svg>
+                    </div>
+                    <div class="body">
+                        <h3>${c.name}</h3>
+                        <div class="meta"><span>${c.address || "Batam"}</span><span><span class="star">&#9733; ${Number(c.avg_rating || 0).toFixed(1)}</span> (${c.review_count || 0})</span></div>
+                        <span class="tag">${c.tagline || "Specialty Coffee"}</span>
+                    </div>
+                `;
+                container.appendChild(art);
+            });
+        }
+    } catch (e) {}
+
+    try {
+        const res = await fetch("/api/v1/testimonials", { headers: { "Accept": "application/json" } });
+        if (res.ok) {
+            const json = await res.json();
+            const items = json.data || [];
+            const q = document.querySelector(".quotes");
+            if (q && items.length > 0) {
+                q.innerHTML = "";
+                items.slice(0, 4).forEach(t => {
+                    const author = t.user ? (t.user.name || "Pecinta kopi") : "Pecinta kopi";
+                    const d = document.createElement("div");
+                    d.className = "quote";
+                    d.innerHTML = `<p>&ldquo;${t.comment}&rdquo;</p><small>${author} &middot; Pengguna Coffenfo</small>`;
+                    q.appendChild(d);
+                });
+            }
+        }
+    } catch (e) {}
+
+    try {
+        const res = await fetch("/api/v1/master/areas", { headers: { "Accept": "application/json" } });
+        if (res.ok) {
+            const json = await res.json();
+            const areas = json.data || [];
+            const sel = document.querySelector('select[name="district"]');
+            if (sel && areas.length > 0) {
+                sel.innerHTML = "";
+                areas.forEach(a => {
+                    const opt = document.createElement("option");
+                    opt.value = a.id;
+                    opt.textContent = a.name;
+                    sel.appendChild(opt);
+                });
+            }
+        }
+    } catch (e) {}
+
+    const btn = document.getElementById("btn-submit-partner");
+    if (btn) {
+        btn.addEventListener("click", async () => {
+            const form = document.getElementById("form-kemitraan");
+            const alertBox = document.getElementById("partner-alert");
+            const cafe_name = form.querySelector('input[name="cafe_name"]').value.trim();
+            const owner_name = form.querySelector('input[name="owner"]').value.trim();
+            const whatsapp = form.querySelector('input[name="phone"]').value.trim();
+            const area_id = parseInt(form.querySelector('select[name="district"]').value, 10);
+
+            if (!cafe_name || !owner_name || !whatsapp) {
+                alertBox.style.display = "block";
+                alertBox.style.background = "#fde8e8";
+                alertBox.style.color = "#9b1c1c";
+                alertBox.textContent = "Semua field wajib diisi lengkap.";
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = "Mengirim...";
+            try {
+                const idemKey = "partner-" + Date.now() + "-" + Math.random().toString(36).substring(2, 9);
+                const res = await fetch("/api/v1/partnership-requests", {
+                    method: "POST",
+                    headers: {
+                        "Accept": "application/json",
+                        "Content-Type": "application/json",
+                        "Idempotency-Key": idemKey,
+                        "X-CSRF-TOKEN": form.querySelector('[name="_token"]').value
+                    },
+                    body: JSON.stringify({ cafe_name, owner_name, whatsapp, area_id })
+                });
+                const json = await res.json();
+                alertBox.style.display = "block";
+                if (res.ok && json.success) {
+                    alertBox.style.background = "#def7ec";
+                    alertBox.style.color = "#03543f";
+                    alertBox.textContent = "Terima kasih! Pengajuan kemitraanmu berhasil terkirim melalui API resmi Coffenfo.";
+                    form.reset();
+                } else {
+                    alertBox.style.background = "#fde8e8";
+                    alertBox.style.color = "#9b1c1c";
+                    alertBox.textContent = json.error ? json.error.message : "Gagal mengirim pengajuan kemitraan.";
+                }
+            } catch (err) {
+                alertBox.style.display = "block";
+                alertBox.style.background = "#fde8e8";
+                alertBox.style.color = "#9b1c1c";
+                alertBox.textContent = "Terjadi kesalahan jaringan.";
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Ajukan kemitraan";
+            }
+        });
+    }
+});
+</script>
 </body>
 </html>

@@ -60,7 +60,13 @@ class ReviewController extends Controller
                 'users.name as user_name'
             ]);
 
-        $items = $rows->map(function ($row) {
+        $photos = DB::table('review_photos')
+            ->whereIn('review_id', $rows->pluck('id'))
+            ->orderBy('id')
+            ->get(['review_id', 'path'])
+            ->groupBy('review_id');
+
+        $items = $rows->map(function ($row) use ($photos) {
             $isAnonymous = (bool) $row->is_anonymous;
             return [
                 'public_id' => $row->public_id,
@@ -68,6 +74,7 @@ class ReviewController extends Controller
                 'comment' => $row->comment,
                 'helpful_count' => (int) $row->helpful_count,
                 'has_photo' => (bool) $row->has_photo,
+                'photos' => ($photos[$row->id] ?? collect())->pluck('path')->all(),
                 'user' => $isAnonymous ? [
                     'name' => 'Pengguna Anonim',
                 ] : [
@@ -177,16 +184,17 @@ class ReviewController extends Controller
             'rating' => ['required', 'integer', 'min:1', 'max:5'],
             'comment' => ['nullable', 'string', 'max:500'],
             'is_anonymous' => ['nullable', 'boolean'],
-            'visit_id' => ['nullable', 'integer'],
         ]);
 
-        $hasVisit = DB::table('visits')
+        $visitId = DB::table('visits')
             ->where('user_id', $user->id)
             ->where('cafe_id', $cafe->id)
-            ->exists();
+            ->whereNotNull('visited_at')
+            ->orderByDesc('visited_at')
+            ->value('id');
 
-        if (!$hasVisit) {
-            return $this->error('VISIT_REQUIRED', 'Anda harus pernah mengunjungi kafe ini sebelum dapat memberikan ulasan.', 403);
+        if (!$visitId) {
+            return $this->error('VISIT_REQUIRED', 'Review hanya dapat dikirim setelah scan QR kunjungan di kasir atau menyelesaikan pesanan Coffenfo di kafe tersebut.', 403);
         }
 
         $existingReview = DB::table('reviews')
@@ -222,19 +230,22 @@ class ReviewController extends Controller
 
         $reviewPublicId = Str::uuid()->toString();
 
-        $insertedId = DB::table('reviews')->insertGetId([
-            'public_id' => $reviewPublicId,
-            'user_id' => $user->id,
-            'cafe_id' => $cafe->id,
-            'rating' => $data['rating'],
-            'comment' => $data['comment'] ?? null,
-            'is_anonymous' => $data['is_anonymous'] ?? false,
-            'status' => 'pending',
-            'helpful_count' => 0,
-            'has_photo' => false,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        DB::transaction(function () use ($user, $cafe, $data, $reviewPublicId, $visitId): void {
+            DB::table('reviews')->insert([
+                'public_id' => $reviewPublicId,
+                'user_id' => $user->id,
+                'cafe_id' => $cafe->id,
+                'visit_id' => $visitId,
+                'rating' => $data['rating'],
+                'comment' => $data['comment'] ?? null,
+                'is_anonymous' => $data['is_anonymous'] ?? false,
+                'status' => 'pending',
+                'helpful_count' => 0,
+                'has_photo' => false,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
 
         \Illuminate\Support\Facades\RateLimiter::hit($rateKey, 86400);
 

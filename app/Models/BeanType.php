@@ -20,6 +20,6 @@ class BeanType extends Model
 
     public function cafes(): BelongsToMany
     {
-        return $this->belongsToMany(Cafe::class, 'cafe_beans');
+        return $this->belongsToMany(Cafe::class, 'cafe_bean_types');
     }
 }

@@ -72,10 +72,12 @@
 
         <div class="sidebar-admin-avatar">AD</div>
 
-        <div class="min-w-0">
-            <div class="fw-semibold small">Admin Coffenfo</div>
-            <small>Administrator</small>
-        </div>
+        <form method="POST" action="{{ route('admin.logout') }}" class="min-w-0">
+            @csrf
+            <button type="submit" class="btn btn-link p-0 fw-semibold small text-decoration-none text-reset">
+                <i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i>Logout
+            </button>
+        </form>
 
     </div>
 

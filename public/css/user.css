@@ -11,12 +11,29 @@ button{font-family:inherit;cursor:pointer}
 .nav{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}
 .nav .wrap{display:flex;align-items:center;gap:24px;height:62px}
 .logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px}
-.logo img{width:24px;height:24px;object-fit:contain}
+.logo img{width:44px;height:44px;object-fit:contain}
 .search{flex:1;max-width:480px;margin:0 auto;position:relative}
 .search .icon{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:14px}
 .search input{width:100%;height:36px;border:0;border-radius:99px;background:#f4ede2;padding:0 16px 0 38px;font:12px 'Plus Jakarta Sans',sans-serif;color:var(--ink)}
 .search input:focus{outline:2px solid var(--ink)}
-.loc{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:99px;padding:7px 12px;font-size:11px;font-weight:600}
+.loc-dropdown{position:relative;z-index:20;flex:none}
+.loc-source{display:none}
+.loc-trigger{display:flex;align-items:center;gap:8px;border:1px solid var(--accent);border-radius:99px;background:var(--cream);padding:8px 12px;color:var(--ink);font:600 11px 'Plus Jakarta Sans',sans-serif;white-space:nowrap;transition:border-color .15s,box-shadow .15s}
+.loc-trigger:hover,.loc-dropdown.is-open .loc-trigger{border-color:var(--accent)}
+.loc-trigger:focus-visible{outline:0;box-shadow:0 0 0 3px rgba(205,127,58,.18)}
+.loc-pin{width:14px;height:14px;color:var(--accent)}
+.loc-chevron{width:12px;height:12px;color:var(--muted);transition:transform .18s}
+.loc-dropdown.is-open .loc-chevron{transform:rotate(180deg)}
+.loc-menu{position:absolute;top:calc(100% + 8px);right:0;min-width:100%;max-width:calc(100vw - 32px);max-height:280px;overflow-y:auto;padding:6px;border:1px solid var(--line);border-radius:16px;background:var(--card);box-shadow:0 8px 24px rgba(59,38,32,.1);opacity:0;transform:translateY(-5px);visibility:hidden;transition:opacity .18s ease,transform .18s ease,visibility .18s}
+.loc-dropdown.is-open .loc-menu{opacity:1;transform:translateY(0);visibility:visible}
+.loc-menu[hidden]{display:none}
+.loc-menu::-webkit-scrollbar{width:6px}
+.loc-menu::-webkit-scrollbar-thumb{border-radius:99px;background:var(--line)}
+.loc-option{display:flex;align-items:center;justify-content:space-between;gap:18px;width:100%;border:0;border-radius:10px;background:transparent;padding:10px 14px;color:var(--ink);font:400 14px 'Plus Jakarta Sans',sans-serif;text-align:left;white-space:nowrap;cursor:pointer;transition:background .15s}
+.loc-option:hover,.loc-option:focus-visible{outline:0;background:var(--tint)}
+.loc-option[aria-selected="true"]{background:var(--tint);font-weight:600}
+.loc-check{width:15px;height:15px;color:var(--accent);opacity:0}
+.loc-option[aria-selected="true"] .loc-check{opacity:1}
 .avatar{width:30px;height:30px;border-radius:50%;background:var(--ink);color:#fff;font-size:10px;font-weight:600;display:grid;place-items:center}
 
 /* ===== 3. Judul bagian ===== */
@@ -77,7 +94,7 @@ button{font-family:inherit;cursor:pointer}
 .foot b{color:var(--ink)}
 
 /* ===== 6. Responsif ===== */
-@media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}.f-cols{grid-template-columns:1fr 1fr}.loc{display:none}}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}.f-cols{grid-template-columns:1fr 1fr}.loc-wrap{display:none}}
 @media(max-width:560px){.grid,.f-cols{grid-template-columns:1fr}.wrap{padding:0 16px}}
 
 /* ===== 7. Halaman detail cafe ===== */
@@ -109,6 +126,10 @@ html{scroll-behavior:smooth}
 .chipbtn{display:inline-flex;align-items:center;gap:6px;border:0;background:#fff;border-radius:8px;padding:7px 12px;font-size:10px;font-weight:600;color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.12)}
 .chipbtn.on{color:var(--accent)}.chipbtn.on svg{fill:currentColor}
 .g-nav{position:absolute;right:12px;bottom:12px;display:flex;gap:8px}
+.g-nav .round{width:42px;height:42px}
+.g-nav #prev{width:25px;height:25px}
+.g-nav #next{width:25px;height:25px}
+.g-nav .round .icon{width:18px;height:18px}
 .round{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:#fff;display:grid;place-items:center;font-size:13px;color:var(--ink)}
 
 /* judul */
@@ -121,8 +142,10 @@ html{scroll-behavior:smooth}
 .btn-o{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:99px;padding:7px 14px;font-size:10.5px;font-weight:600}
 .meta{display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:10.5px;color:var(--muted)}
 .meta .score{display:inline-flex;align-items:center;gap:5px;background:#f0e2c8;color:#6b4a22;border-radius:6px;padding:4px 9px;font-weight:700}
+.meta .score>.icon{width:14px;height:14px}
 .meta b{color:var(--ink)}
 .meta span.p{display:inline-flex;align-items:center;gap:4px}
+.meta span.p>.icon{width:13.6px;height:13.6px}
 .desc{font-size:11.5px;color:#5b4d42;margin-bottom:20px}
 .rule{border:0;border-top:1px solid var(--line);margin-bottom:24px}
 
@@ -168,7 +191,7 @@ html{scroll-behavior:smooth}
 .addr-d{font-size:9.5px;color:#5b4d42;margin:4px 0 12px}
 .btn-dark{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;border-radius:8px;background:var(--ink);color:#fff;padding:10px;font-size:10.5px;font-weight:600}
 .btn-dark:hover{background:#523830}
-.hours{display:flex;gap:9px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:10px}
+.hours{display:flex;align-items:center;justify-content:center;gap:9px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:10px;text-align:left}
 .hours small{display:block;color:var(--muted);margin-top:2px}
 .fac-t{font-size:17px;margin:2px 0 -8px}
 .fac{display:grid;grid-template-columns:1fr 1fr;gap:12px 10px;font-size:10px}

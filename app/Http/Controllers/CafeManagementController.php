@@ -95,6 +95,30 @@ class CafeManagementController extends Controller
         return $this->success($this->detailByInternalId((int) $cafe->id));
     }
 
+    public function verify(Request $request, string $publicId): JsonResponse
+    {
+        $data = $request->validate(['verification_note' => ['sometimes', 'nullable', 'string', 'max:255']]);
+        $cafe = DB::table('cafes')->where('public_id', $publicId)->whereNull('deleted_at')->first();
+        if (!$cafe) return $this->error('NOT_FOUND', 'Cafe tidak ditemukan.', 404);
+        DB::transaction(function () use ($request, $data, $cafe): void {
+            DB::table('cafes')->where('id', $cafe->id)->update(['status' => 'active', 'is_active' => true, 'verified_by' => $request->user()->id, 'verified_at' => now(), 'verification_note' => $data['verification_note'] ?? null, 'updated_at' => now()]);
+            $this->audit($request, 'cafe.verify', (int) $cafe->id, $data);
+        });
+        return $this->success($this->detailByInternalId((int) $cafe->id));
+    }
+
+    public function archive(Request $request, string $publicId): JsonResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:255']]);
+        $cafe = DB::table('cafes')->where('public_id', $publicId)->whereNull('deleted_at')->first();
+        if (!$cafe) return $this->error('NOT_FOUND', 'Cafe tidak ditemukan.', 404);
+        DB::transaction(function () use ($request, $data, $cafe): void {
+            DB::table('cafes')->where('id', $cafe->id)->update(['status' => 'suspended', 'is_active' => false, 'is_visible' => false, 'accepts_orders' => false, 'deleted_at' => now(), 'updated_at' => now()]);
+            $this->audit($request, 'cafe.archive', (int) $cafe->id, $data);
+        });
+        return $this->success(['public_id' => $publicId, 'archived' => true]);
+    }
+
     public function setFeatured(Request $request, int $id): JsonResponse
     {
         $data = $request->validate(['cafe_id' => ['required', 'uuid', 'exists:cafes,public_id'], 'label' => ['sometimes', 'nullable', 'string', 'max:60'], 'starts_on' => ['required', 'date'], 'ends_on' => ['required', 'date', 'after_or_equal:starts_on'], 'sort_order' => ['sometimes', 'integer', 'between:0,255']]);
@@ -126,7 +150,7 @@ class CafeManagementController extends Controller
             'area_id' => [$creating ? 'required' : 'sometimes', 'integer', Rule::exists('areas', 'id')->where('is_active', true)],
             'latitude' => [$creating ? 'required' : 'sometimes', 'numeric', 'between:-90,90'], 'longitude' => [$creating ? 'required' : 'sometimes', 'numeric', 'between:-180,180'],
             'phone' => ['sometimes', 'nullable', 'string', 'max:20'], 'price_range_new' => ['sometimes', 'integer', 'between:1,3'],
-            'has_self_roasting' => ['sometimes', 'boolean'], 'accepts_orders' => ['sometimes', 'boolean'],
+            'has_self_brewing' => ['sometimes', 'boolean'], 'has_self_roasting' => ['sometimes', 'boolean'], 'accepts_orders' => ['sometimes', 'boolean'],
             'bean_type_ids' => ['sometimes', 'array'], 'bean_type_ids.*' => ['distinct', 'integer', 'exists:bean_types,id'],
             'species_ids' => ['sometimes', 'array'], 'species_ids.*' => ['distinct', 'integer', 'exists:coffee_species,id'],
             'roast_level_ids' => ['sometimes', 'array'], 'roast_level_ids.*' => ['distinct', 'integer', 'exists:roast_levels,id'],
@@ -145,6 +169,8 @@ class CafeManagementController extends Controller
         $unknown = array_diff(array_keys($request->all()), $allowed);
         if ($unknown !== []) abort(response()->json(['success' => false, 'error' => ['code' => 'VALIDATION_ERROR', 'message' => 'Data tidak valid.', 'details' => []], 'request_id' => (string) Str::uuid()], 422));
         $data = $request->validate($rules);
+        if (array_key_exists('has_self_roasting', $data) && !array_key_exists('has_self_brewing', $data)) $data['has_self_brewing'] = $data['has_self_roasting'];
+        unset($data['has_self_roasting']);
         if (isset($data['cover_upload_id']) && $data['cover_upload_id'] !== null
             && !in_array($data['cover_upload_id'], $data['photo_upload_ids'] ?? [], true)) {
             abort(response()->json(['success' => false, 'error' => ['code' => 'VALIDATION_ERROR', 'message' => 'Foto sampul harus termasuk dalam photo_upload_ids.', 'details' => []], 'request_id' => (string) Str::uuid()], 422));
@@ -154,7 +180,7 @@ class CafeManagementController extends Controller
 
     private function cafeColumns(array $data, Request $request, bool $admin, bool $creating = true): array
     {
-        $fields = ['name', 'slug', 'tagline', 'description', 'coffee_note', 'address', 'area_id', 'latitude', 'longitude', 'phone', 'price_range_new', 'has_self_roasting', 'accepts_orders'];
+        $fields = ['name', 'slug', 'tagline', 'description', 'coffee_note', 'address', 'area_id', 'latitude', 'longitude', 'phone', 'price_range_new', 'has_self_brewing', 'accepts_orders'];
         $columns = array_intersect_key($data, array_flip($fields));
         if ($admin && isset($data['status'])) {
             $columns['status'] = $data['status'];
@@ -171,7 +197,7 @@ class CafeManagementController extends Controller
     private function syncRelations(int $cafeId, array $data, Request $request, bool $admin): void
     {
         $relations = [
-            'bean_type_ids' => ['cafe_beans', 'bean_type_id'], 'species_ids' => ['cafe_species', 'species_id'],
+            'bean_type_ids' => ['cafe_bean_types', 'bean_type_id'], 'species_ids' => ['cafe_species', 'species_id'],
             'roast_level_ids' => ['cafe_roast_levels', 'roast_level_id'], 'brew_method_ids' => ['cafe_brew_methods', 'brew_method_id'],
             'serving_method_ids' => ['cafe_serving_methods', 'serving_method_id'], 'facility_ids' => ['cafe_facilities', 'facility_id'],
         ];
@@ -210,7 +236,7 @@ class CafeManagementController extends Controller
             'status' => $row->status, 'is_active' => (bool) $row->is_active,
             'address' => $row->address, 'area_id' => $row->area_id, 'latitude' => (float) $row->latitude,
             'longitude' => (float) $row->longitude, 'phone' => $row->phone,
-            'price_range' => (int) $row->price_range_new, 'has_self_roasting' => (bool) $row->has_self_roasting,
+            'price_range' => (int) $row->price_range_new, 'has_self_brewing' => (bool) $row->has_self_brewing, 'has_self_roasting' => (bool) $row->has_self_brewing,
             'accepts_orders' => (bool) $row->accepts_orders, 'avg_rating' => (float) $row->avg_rating,
             'review_count' => (int) $row->review_count, 'cover_photo' => $row->cover_photo,
             'owner_public_id' => $row->owner_id ? DB::table('users')->where('id', $row->owner_id)->value('public_id') : null,

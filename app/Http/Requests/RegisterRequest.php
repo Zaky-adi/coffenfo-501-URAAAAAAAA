@@ -47,5 +47,30 @@ class RegisterRequest extends ApiFormRequest
         ];
     }
 
+    public function messages(): array
+    {
+        return [
+            'full_name.required' => 'Nama lengkap wajib diisi.',
+            'full_name.string' => 'Nama lengkap harus berupa teks.',
+            'full_name.max' => 'Nama lengkap maksimal :max karakter.',
+            'email.required' => 'Email wajib diisi.',
+            'email.string' => 'Email harus berupa teks.',
+            'email.email' => 'Format email tidak valid.',
+            'email.max' => 'Email maksimal :max karakter.',
+            'password.required' => 'Kata sandi wajib diisi.',
+            'password.string' => 'Kata sandi harus berupa teks.',
+            'password.min' => 'Kata sandi minimal :min karakter.',
+            'password.max' => 'Kata sandi maksimal :max karakter.',
+            'username.string' => 'Username harus berupa teks.',
+            'username.min' => 'Username minimal :min karakter.',
+            'username.max' => 'Username maksimal :max karakter.',
+            'username.unique' => 'Username sudah digunakan.',
+            'bean_type_id.integer' => 'Pilihan preferensi beans tidak valid.',
+            'bean_type_id.exists' => 'Pilihan preferensi beans tidak ditemukan.',
+            'roast_level_id.integer' => 'Pilihan profil roasting tidak valid.',
+            'roast_level_id.exists' => 'Pilihan profil roasting tidak ditemukan.',
+        ];
+    }
+
 }
 

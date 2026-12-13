@@ -3,8 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Coffenfo') - Coffenfo</title>
-    <link rel="icon" href="{{ asset('images/logo_icon.png') }}">
+    <link rel="icon" href="{{ asset('images/coffenfo-logo.jpg') }}">
     <link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/user.css') }}">
     <style>
@@ -51,28 +52,40 @@
     <symbol id="i-laptop" viewBox="0 0 24 24"><path d="M5 6h14v9H5zM3 19h18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </svg>
 
+@php($locationOptions = ['Batam Center', 'Batam Kota', 'Nagoya', 'Sekupang', 'Lubuk Baja', 'Batu Ampar'])
+
 {{-- Halaman anak boleh mengganti header lewat @section('header') --}}
 @hasSection('header')
     @yield('header')
 @else
 <header class="nav">
     <div class="wrap">
-        <a href="{{ url('/') }}" class="logo"><img src="{{ asset('images/logo_icon.png') }}" alt="">Coffenfo</a>
+        <a href="{{ url('/') }}" class="logo"><img src="{{ asset('images/coffenfo-logo.jpg') }}" alt="">Coffenfo</a>
 
         <form class="search" action="{{ route('explore') }}" method="get">
             <svg class="icon"><use href="#i-search"/></svg>
             <input type="text" name="q" value="{{ request('q') }}" placeholder="Cari cafe, lokasi, atau menu...">
         </form>
 
-        <div class="locwrap">
-            <button class="loc" type="button" id="loc-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="loc-menu">
-                <svg class="icon"><use href="#i-pin"/></svg><span id="loc-label">Batam Center</span><svg class="icon chev"><use href="#i-down"/></svg>
-            </button>
-            <ul class="locmenu" id="loc-menu" role="listbox" aria-label="Pilih lokasi" hidden>
-                @foreach (['Batam Center', 'Batam Kota', 'Nagoya', 'Sekupang', 'Lubuk Baja', 'Batu Ampar'] as $place)
-                    <li><button type="button" role="option" data-v="{{ $place }}" aria-selected="{{ $loop->first ? 'true' : 'false' }}">{{ $place }}<span class="tick">✓</span></button></li>
+        <div class="loc-dropdown" id="location-dropdown">
+            <select class="loc-source" aria-hidden="true" tabindex="-1">
+                @foreach ($locationOptions as $district)
+                    <option value="{{ $district }}" @selected($district === 'Batam Center')>{{ $district }}</option>
                 @endforeach
-            </ul>
+            </select>
+            <button class="loc-trigger" id="location-trigger" type="button" aria-label="Pilih lokasi" aria-haspopup="listbox" aria-expanded="false" aria-controls="location-options">
+                <svg class="icon loc-pin"><use href="#i-pin"/></svg>
+                <span id="location-value">Batam Center</span>
+                <svg class="icon loc-chevron"><use href="#i-down"/></svg>
+            </button>
+            <div class="loc-menu" id="location-options" role="listbox" aria-label="Pilihan lokasi" hidden>
+                @foreach ($locationOptions as $district)
+                    <button class="loc-option" type="button" role="option" data-value="{{ $district }}" aria-selected="{{ $district === 'Batam Center' ? 'true' : 'false' }}" tabindex="-1">
+                        <span>{{ $district }}</span>
+                        <svg class="icon loc-check" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </button>
+                @endforeach
+            </div>
         </div>
         <a href="{{ Route::has('profile') ? route('profile') : '#' }}" class="avatar" id="nav-avatar" title="Profil Saya" aria-label="Profil Saya"@if (auth()->check() && auth()->user()->photo) style="background:url('{{ auth()->user()->photo }}') center/cover"@endif>@if (auth()->check())@unless (auth()->user()->photo){{ collect(explode(' ', auth()->user()->name))->filter()->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->take(2)->join('') }}@endunless @else<svg class="icon" viewBox="0 0 24 24" style="font-size:15px"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>@endif</a>
     </div>
@@ -85,6 +98,7 @@
     </div>
 </main>
 
+<<<<<<< Updated upstream
 <script id="loc-script">
     // Dropdown lokasi: klik tombol -> daftar muncul; pilih -> label berubah dan pilihan diingat di browser
     (function () {
@@ -96,33 +110,80 @@
         function setLoc(v, save) {
             label.textContent = v;
             items.forEach(i => i.setAttribute('aria-selected', String(i.dataset.v === v)));
-            document.querySelectorAll('[data-loc]').forEach(el => el.textContent = v);   // teks lain di halaman ikut berubah
-            if (save) {
-                try { localStorage.setItem(KEY, v); } catch (e) {}
-                document.dispatchEvent(new CustomEvent('locationchange', { detail: v }));
-            }
-        }
-        function close() { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
-        function open()  { menu.hidden = false; btn.setAttribute('aria-expanded', 'true'); (menu.querySelector('[aria-selected="true"]') || items[0]).focus(); }
+        const source = dropdown.querySelector('.loc-source');
+        let closeTimer;
 
-        btn.addEventListener('click', e => { e.stopPropagation(); menu.hidden ? open() : close(); });
-        items.forEach(i => i.addEventListener('click', () => { setLoc(i.dataset.v, true); close(); btn.focus(); }));
-        document.addEventListener('click', e => { if (!menu.contains(e.target)) close(); });
-        document.addEventListener('keydown', e => {
-            if (e.key === 'Escape') close();
-            if (!menu.hidden && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-                e.preventDefault();
-                const i = items.indexOf(document.activeElement);
-                items[e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length].focus();
+        function closeDropdown(returnFocus = false) {
+            dropdown.classList.remove('is-open');
+            trigger.setAttribute('aria-expanded', 'false');
+            clearTimeout(closeTimer);
+            closeTimer = setTimeout(() => { menu.hidden = true; }, 180);
+            if (returnFocus) trigger.focus();
+        }
+
+        function openDropdown(focusSelected = false) {
+            clearTimeout(closeTimer);
+            menu.hidden = false;
+            requestAnimationFrame(() => dropdown.classList.add('is-open'));
+            trigger.setAttribute('aria-expanded', 'true');
+            if (focusSelected) (options.find(option => option.getAttribute('aria-selected') === 'true') || options[0])?.focus();
+        }
+
+        function selectOption(option) {
+            source.value = option.dataset.value;
+            valueLabel.textContent = option.dataset.value;
+            options.forEach(item => item.setAttribute('aria-selected', String(item === option)));
+            source.dispatchEvent(new Event('change', { bubbles: true }));
+            document.dispatchEvent(new CustomEvent('coffenfo:location-change', {
+                detail: { name: option.dataset.value }
+            }));
+            closeDropdown(true);
+        }
+
+        trigger.addEventListener('click', () => {
+            if (menu.hidden) openDropdown();
+            else closeDropdown();
+        });
+
+        trigger.addEventListener('keydown', event => {
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                openDropdown(true);
             }
         });
 
-        let saved = null;
-        try { saved = localStorage.getItem(KEY); } catch (e) {}
-        setLoc(items.some(i => i.dataset.v === saved) ? saved : 'Batam Center', false);
+        options.forEach((option, index) => {
+            option.addEventListener('click', () => selectOption(option));
+            option.addEventListener('keydown', event => {
+                let nextIndex = index;
+                if (event.key === 'ArrowDown') nextIndex = (index + 1) % options.length;
+                else if (event.key === 'ArrowUp') nextIndex = (index - 1 + options.length) % options.length;
+                else if (event.key === 'Home') nextIndex = 0;
+                else if (event.key === 'End') nextIndex = options.length - 1;
+                else if (event.key === 'Escape') {
+                    event.preventDefault();
+                    closeDropdown(true);
+                    return;
+                } else if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    selectOption(option);
+                    return;
+                } else return;
+                event.preventDefault();
+                options[nextIndex].focus();
+            });
+        });
+
+        document.addEventListener('click', event => {
+            if (!dropdown.contains(event.target)) closeDropdown();
+        });
+        dropdown.addEventListener('focusout', event => {
+            if (!dropdown.contains(event.relatedTarget)) closeDropdown();
+        });
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && !menu.hidden) closeDropdown(true);
+        });
     })();
 </script>
-
-@stack('scripts')
 </body>
 </html>

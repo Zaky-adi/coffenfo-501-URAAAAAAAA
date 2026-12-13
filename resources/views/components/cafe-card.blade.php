@@ -8,7 +8,7 @@
          data-text="{{ mb_strtolower($cafe['name'].' '.$cafe['address'].' '.implode(' ', $cafe['tags'])) }}">
 
     {{-- Seluruh kartu bisa diklik menuju halaman katalog cafe --}}
-    <a class="ex-hit" href="{{ route('dashboard') }}" aria-label="Lihat {{ $cafe['name'] }}"></a>
+    <a class="ex-hit" href="{{ route('cafe.detail', $cafe['slug']) }}" aria-label="Lihat {{ $cafe['name'] }}"></a>
 
     <div class="ex-thumb" style="background:{{ $cafe['bg'] }}">
         {{-- Foto asli otomatis dipakai kalau ada di public/images/cafes/{slug}.jpg --}}
@@ -17,7 +17,7 @@
         @else
             <svg class="icon"><use href="#i-cup"/></svg>
         @endif
-        <span class="ex-open">Buka · s/d {{ $cafe['close'] }}</span>
+        <span class="ex-open">Buka &middot; s/d {{ $cafe['close'] }}</span>
         <button class="ex-bm" type="button" aria-label="Simpan cafe"><svg class="icon"><use href="#ex-bookmark"/></svg></button>
     </div>
 
@@ -30,7 +30,7 @@
         <div class="ex-tags">@foreach ($cafe['tags'] as $t)<span>{{ $t }}</span>@endforeach</div>
         <div class="ex-foot">
             <span class="ex-feat">@foreach ($cafe['feats'] as $f)<i><svg class="icon"><use href="#{{ $f }}"/></svg></i>@endforeach</span>
-            <span><b>{{ $cafe['price'] }}</b> · {{ $cafe['dist'] }} km</span>
+            <span><b>{{ $cafe['price'] }}</b> &middot; {{ $cafe['dist'] }} km</span>
         </div>
     </div>
 </article>

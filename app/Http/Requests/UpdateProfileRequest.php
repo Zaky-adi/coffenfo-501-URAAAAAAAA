@@ -24,6 +24,8 @@ class UpdateProfileRequest extends ApiFormRequest
         return [
             'full_name' => ['sometimes', 'required', 'string', 'min:2', 'max:120'],
             'username' => ['sometimes', 'nullable', 'string', 'min:3', 'max:40', 'regex:/^[a-z0-9_.]+$/', 'unique:users,username,' . $this->user()->id],
+            'email' => ['sometimes', 'required', 'email', 'max:255', 'unique:users,email,' . $this->user()->id],
+            'current_password' => ['required_with:email', 'string', 'max:128'],
             'photo_upload_id' => ['sometimes', 'nullable', 'uuid'],
         ];
     }

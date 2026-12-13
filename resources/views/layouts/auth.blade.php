@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title') - Coffenfo</title>
-    <link rel="icon" href="{{ asset('images/logo_icon.png') }}">
+    <link rel="icon" href="{{ asset('images/coffenfo-logo.jpg') }}">
     <link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/auth.css') }}">
 </head>
@@ -28,7 +28,7 @@
         @yield('left')
     @else
     <section class="left">
-        <a href="{{ url('/') }}" class="logo"><span><img src="{{ asset('images/logo_icon.png') }}" alt=""></span>Coffenfo</a>
+        <a href="{{ url('/') }}" class="logo"><span><img src="{{ asset('images/coffenfo-logo.jpg') }}" alt=""></span>Coffenfo</a>
 
         <div class="eyebrow"><svg class="icon"><use href="#i-pin"/></svg>DARI BATAM, UNTUK PECINTA KOPI</div>
         <h1>Temukan &amp; Review Cafe Favoritmu di Batam</h1>

@@ -23,7 +23,12 @@ class RedirectIfAuthenticated
 
         foreach ($guards as $guard) {
             if (Auth::guard($guard)->check()) {
-                return redirect(RouteServiceProvider::HOME);
+                return redirect(match (Auth::guard($guard)->user()?->role) {
+                    'admin' => route('admin.dashboard'),
+                    'owner' => route('owner.dashboard'),
+                    'user' => route('explore'),
+                    default => route('login'),
+                });
             }
         }
 

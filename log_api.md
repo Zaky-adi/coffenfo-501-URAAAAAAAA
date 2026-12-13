@@ -399,3 +399,191 @@
   - Automated tests and live Postman requests were not run. Existing PRD specifies JWT while this repository issues Sanctum tokens; the task remains Revisi pending that contract decision and runtime verification.
 - **AI:** Codex
 - **Prompt:** "oke sekarang kita bikin refresh dan logoutnya"
+
+### Module 07 — Poin & Voucher
+- **Status:** Untested (implementasi selesai; belum diuji lewat runtime/Postman)
+- **Date:** 2026-11-30
+- **Work done:**
+  - Menambahkan `GET /api/v1/cafes/{id}/vouchers` untuk daftar voucher aktif, dalam periode, dan masih memiliki kuota.
+  - Menambahkan `POST /api/v1/vouchers/{id}/redeem` dengan header `Idempotency-Key`, pemeriksaan saldo/status/periode/kuota/batas per pengguna, penguncian saldo dan voucher, pengurangan saldo, ledger append-only, kode tukar, dan masa berlaku default.
+  - Menambahkan `GET /api/v1/me/vouchers` untuk daftar voucher milik pengguna beserta status dan informasi cafe.
+  - Menambahkan kolom `expires_at` pada `voucher_redemptions` melalui migration karena tabel sebelumnya belum menyimpan masa berlaku setelah penukaran.
+  - Belum menjalankan migration, request Postman, atau verifikasi runtime sesuai status untested.
+- **AI:** Codex
+- **Prompt:** "kerja kan task terlebih dahulu, catat setiap task yang sudah selesai ke log_api ya, dengan status untested, oke"
+
+### Module 07 — Voucher Pemilik Cafe
+- **Status:** Untested (implementasi selesai; belum diuji lewat runtime/Postman)
+- **Date:** 2026-11-30
+- **Work done:**
+  - Menambahkan daftar/buat voucher pada cafe milik owner, edit voucher, validasi kode penukaran milik cafe owner, dan tandai voucher terpakai satu kali.
+  - Membatasi semua aksi pada cafe yang dimiliki pengguna dan mencatat perubahan/validasi/pemakaian ke audit log.
+  - Menambahkan kolom `marked_used_by` ke tabel `voucher_redemptions` untuk menyimpan pengguna owner yang menandai voucher digunakan.
+  - Belum menjalankan migration atau request Postman.
+- **AI:** Codex
+- **Prompt:** "kita selesai kan per 3 task, lanjut ke task berikutnya"
+
+### Module 07/09 — Aturan Poin & Audit Admin
+- **Status:** Untested (implementasi selesai; belum diuji lewat runtime/Postman)
+- **Date:** 2026-11-30
+- **Work done:**
+  - Menambahkan `GET/PATCH /api/v1/admin/point-rules` dengan validasi nilai dan audit perubahan.
+  - Menambahkan `GET /api/v1/admin/audit-logs` dengan filter aktor, aksi, tanggal, dan pagination.
+  - Belum menjalankan request Postman.
+- **AI:** Codex
+- **Prompt:** "kita selesai kan per 3 task, lanjut ke task berikutnya"
+
+### Module 09 — Pengaturan & Pengguna Admin
+- **Status:** Untested (implementasi selesai; belum diuji lewat runtime/Postman)
+- **Date:** 2026-11-30
+- **Work done:**
+  - Menambahkan `GET/PATCH /api/v1/admin/settings`; perubahan nilai dicatat ke audit log.
+  - Menambahkan daftar pengguna dengan filter/pagination dan endpoint perubahan status aktif/suspended. Saat akun ditangguhkan, token Sanctum dan refresh token aktif dicabut.
+  - Belum menjalankan request Postman.
+- **AI:** Codex
+- **Prompt:** "kita selesai kan per 3 task, lanjut ke task berikutnya"
+
+### Module 09/13 — Notifikasi, Perangkat & Preferensi Push
+- **Status:** Untested (implementasi selesai; belum diuji lewat runtime/Postman)
+- **Date:** 2026-11-30
+- **Work done:**
+  - Menambahkan daftar notifikasi dengan unread count dan signed cursor, tandai satu/semua dibaca.
+  - Menambahkan upsert perangkat dan perpindahan push token bila user berubah, hapus perangkat/token, serta preferensi push/in-app per kategori.
+  - Preferensi rekomendasi default mati dan push rekomendasi ditahan saat personalisasi nonaktif.
+  - Belum menguji endpoint atau integrasi push provider.
+- **AI:** Codex
+- **Prompt:** "lanjut ke task berikutnya"
+
+### Module 12 — Persetujuan Privasi & Event Personal
+- **Status:** Untested (implementasi selesai; belum diuji lewat runtime/Postman)
+- **Date:** 2026-11-30
+- **Work done:**
+  - Menambahkan baca/ubah persetujuan personalisasi dan lokasi; pencabutan personalisasi menghapus event, taste weights, dan cafe scores.
+  - Menambahkan batch event dengan batas 50, deduplikasi client event ID, consent gate, rec request cache validation, penapisan query sensitif, dan batas ukuran payload.
+  - Menambahkan lokasi terakhir dengan consent gate dan pembulatan koordinat ke 3 desimal, serta reset data personalisasi.
+  - Belum diuji; penerimaan event bergantung pada cache rec request yang akan diisi endpoint feed pada Task 32.
+- **AI:** Codex
+- **Prompt:** "lanjut ke task berikutnya"
+
+### Module 08 — Keranjang
+- **Status:** Untested (implementasi selesai; belum diuji lewat runtime/Postman)
+- **Date:** 2026-11-30
+- **Work done:**
+  - Menambahkan baca keranjang/subtotal/service fee, set jumlah dan catatan item, hapus item, dan kosongkan keranjang.
+  - Menolak menu tidak aktif/tidak tersedia dan item dari cafe kedua selama keranjang berisi item lain.
+  - Subtotal dihitung dari harga menu server-side.
+  - UI cart dan checkout terhubung di entri integrasi frontend 2026-12-02; belum menjalankan request Postman.
+- **AI:** Codex
+- **Prompt:** "lanjut ke task berikutnya"
+
+### Module 08 - Checkout & Riwayat Pesanan (Task 30)
+- **Status:** Untested (implementasi selesai; belum diuji lewat Postman)
+- **Date:** 2026-12-01
+- **Work done:**
+  - Menambahkan checkout login dengan validasi cafe/menu aktif, harga server-side, snapshot item, history status, dan Idempotency-Key.
+  - Menambahkan riwayat, detail pesanan hanya untuk pemilik order, serta pembatalan sebelum diproses.
+  - Status pembayaran masih unpaid; pemilihan metode dan proses bayar menjadi Task 40.
+- **AI:** Codex
+- **Prompt:** "lanjut, kita bikin langsung 6 task"
+
+### Module 08 - Order Pemilik & Dashboard (Task 31)
+- **Status:** Untested (implementasi selesai; belum diuji lewat Postman)
+- **Date:** 2026-12-01
+- **Work done:**
+  - Menambahkan daftar order cafe milik owner dengan filter status/jenis/tanggal/pencarian dan jumlah order per status.
+  - Menambahkan transisi status dengan validasi state, syarat pembayaran lunas sebelum selesai, dan audit log.
+  - Menambahkan ringkasan order/pendapatan; SSE opsional belum dibuat.
+- **AI:** Codex
+- **Prompt:** "lanjut, kita bikin langsung 6 task"
+
+### Module 12 - Feed & Profil Selera (Task 32)
+- **Status:** Untested (implementasi selesai; belum diuji lewat Postman)
+- **Date:** 2026-12-01
+- **Work done:**
+  - Menambahkan feed cafe aktif, peringkat berbasis skor tersimpan/popularitas, lokasi opsional, dan ID request feed 10 menit untuk validasi event.
+  - Menambahkan hide/unhide cafe dan ringkasan taste weights yang hanya dibaca jika personalisasi aktif.
+- **AI:** Codex
+- **Prompt:** "lanjut, kita bikin langsung 6 task"
+
+### Module 12 - Admin Rekomendasi (Task 33)
+- **Status:** Untested (implementasi selesai; belum diuji lewat Postman)
+- **Date:** 2026-12-01
+- **Work done:**
+  - Menambahkan baca/ubah versi dan parameter model dengan audit, metrik CTR/cakupan, dan perhitungan ulang skor yang dibatasi lock.
+  - Proses recompute berjalan sinkron di request; worker antrean terpisah belum tersedia.
+- **AI:** Codex
+- **Prompt:** "lanjut, kita bikin langsung 6 task"
+
+### Module 02/13 - Sesi & App Config (Task 34)
+- **Status:** Untested (implementasi selesai; belum diuji lewat Postman)
+- **Date:** 2026-12-01
+- **Work done:**
+  - Menambahkan daftar dan pencabutan sesi per family/perangkat, termasuk token akses dan push token perangkat terkait.
+  - Menambahkan konfigurasi versi/maintenance/policy aplikasi dan perubahan password awal yang diaudit.
+- **AI:** Codex
+- **Prompt:** "lanjut, kita bikin langsung 6 task"
+
+### Module 01/14 - Master & Katalog Beans (Task 35)
+- **Status:** Untested (implementasi selesai; belum diuji lewat Postman)
+- **Date:** 2026-12-01
+- **Work done:**
+  - Menambahkan endpoint master proses, flavor notes, price tiers, tags, serta katalog beans aktif.
+  - Menambahkan pengelolaan bean admin dan pengaturan inventaris cafe owner; cache cafe diperbarui lewat stored procedure.
+- **AI:** Codex
+- **Prompt:** "lanjut, kita bikin langsung 6 task"
+
+### Module 03/14 - Kemitraan (Task 36)
+- **Status:** Untested (implementasi selesai; belum diuji lewat Postman)
+- **Date:** 2026-12-01
+- **Work done:** Menambahkan cek status pengajuan berdasarkan kode dan WhatsApp, keputusan approve/reject; approval menyiapkan akun owner dan cafe pending.
+- **AI:** Codex
+- **Prompt:** "lanjutkan ke 6 task berikutnya, untuk task payment gateway, kita kerjakan di terakhir nanti"
+
+### Module 03/04/14 - Panel Pemilik & Katalog (Task 37)
+- **Status:** Untested (implementasi selesai; belum diuji lewat Postman)
+- **Date:** 2026-12-01
+- **Work done:** Menambahkan ringkasan/export, visibilitas dan tag cafe, profil owner, panel review, balasan/laporan review, serta arsip menu secara soft archive.
+- **AI:** Codex
+- **Prompt:** "lanjutkan ke 6 task berikutnya, untuk task payment gateway, kita kerjakan di terakhir nanti"
+
+### Module 06/09/14 - Panel Admin (Task 38)
+- **Status:** Untested (implementasi selesai; belum diuji lewat Postman)
+- **Date:** 2026-12-01
+- **Work done:** Menambahkan feed aktivitas, moderasi istilah, route verifikasi/arsip cafe, dan perluasan penanganan laporan review serta kategori preferensi yang dipetakan ke enum database.
+- **AI:** Codex
+- **Prompt:** "lanjutkan ke 6 task berikutnya, untuk task payment gateway, kita kerjakan di terakhir nanti"
+
+### Module 08 - Pesanan QR Meja (Task 39)
+- **Status:** Untested (implementasi selesai; belum diuji lewat Postman)
+- **Date:** 2026-12-01
+- **Work done:** Menambahkan pengelolaan meja/token, menu publik QR, pengaturan order, guest checkout idempoten, akses status guest dengan token rahasia, dan migrasi nullable guest owner/order token hash. Gateway pembayaran ditunda ke Task 41.
+- **AI:** Codex
+- **Prompt:** "lanjutkan ke 6 task berikutnya, untuk task payment gateway, kita kerjakan di terakhir nanti"
+
+### Module 13 - WhatsApp transactional outbox (Task 40)
+- **Status:** Untested — outbox only; belum ada pengiriman Meta Cloud API/worker
+- **Date:** 2026-12-01
+- **Work done:** Menambahkan consent yang dapat dicabut dan antrean template dengan deduplikasi idempotency key. Nomor tujuan harus sama dengan nomor akun. Pesan tidak dikirim tanpa consent; worker dan kredensial provider belum dibuat.
+- **AI:** Codex
+- **Prompt:** "lanjutkan ke 6 task berikutnya, untuk task payment gateway, kita kerjakan di terakhir nanti"
+
+### Module 08 - Pembayaran (Task 41)
+- **Status:** Untested — integrasi Midtrans sandbox disiapkan; perlu kredensial dan uji Postman
+- **Date:** 2026-12-01
+- **Work done:** Menambahkan baca/ubah metode bayar cafe untuk QRIS statis/gateway, transfer bank, tunai, dan debit; pencatatan payment manual saat checkout; instruksi rekening cafe; penandaan pembayaran manual oleh owner dengan audit; dan webhook HMAC yang memeriksa nominal, provider reference, idempotensi status, serta transisi order setelah callback paid. Pembatalan order juga menandai payment pending menjadi expired.
+- **Update P-34:** Menambahkan Midtrans Core API QRIS (`/v2/charge`), konfigurasi sandbox/production via `.env`, endpoint pembuatan QR untuk order login/guest, dan validasi notifikasi memakai signature SHA-512 resmi Midtrans. Provider reference, URL/string QR dan status aman disimpan; notifikasi settlement/capture mengubah status order satu kali.
+- **Setup:** Isi `MIDTRANS_SERVER_KEY` (Server Key sandbox) dan `MIDTRANS_IS_PRODUCTION=false` di `.env`. Daftarkan notification URL `https://<domain>/api/v1/payments/webhook/midtrans` pada dashboard Midtrans; jangan menaruh Server Key di Postman/aplikasi klien.
+- **Gap:** Kredensial sandbox belum diisi dan endpoint belum dites. Refund, job expiry terjadwal, retry rekonsiliasi, serta alur settlement dashboard belum dibuat. Transfer bank didukung sebagai metode manual dan memerlukan detail rekening cafe.
+- **AI:** Codex
+- **Prompt:** "oke kita menggunakan midtrans, bisa setupkan untuk saya"
+
+### Integrasi Frontend Profil, Keranjang, Checkout, dan Riwayat (UI)
+- **Status:** Untested (implementasi selesai; belum diuji lewat browser/Postman)
+- **Date:** 2026-12-02
+- **API terdampak:** `GET/PATCH /api/v1/me`, `PATCH /api/v1/me/password`, `PUT /api/v1/me/preferences`, `DELETE /api/v1/me`, `GET/PUT/DELETE /api/v1/cart`, `POST /api/v1/orders`, `GET /api/v1/me/orders`, `POST /api/v1/orders/{id}/payments/qris`, upload avatar, dan resend-verification.
+- **Work done:** Halaman profil memuat data dan preferensi dari API serta menyimpan profil, email (dengan kata sandi saat ini), preferensi, avatar, kata sandi, penghapusan akun, dan logout lewat API. Drawer cart dan riwayat memuat data server. Checkout memuat cart API, menyimpan perubahan kuantitas, membuat order dengan Idempotency-Key, dan mengosongkan cart setelah order berhasil. Payload cart kini turut memuat service fee; payload riwayat order memuat nama kafe dan waktu pembuatan.
+- **Perbaikan upload avatar:** Konfirmasi upload kini memeriksa keberadaan dan ukuran file; URL `/storage/...` bisa dilayani melalui symlink Laravel atau route fallback. Request upload tetap **UNTESTED**.
+- **Postman:** Endpoint profil yang terdampak ditandai `[UNTESTED]`; cart tetap `[UNTESTED]`. Order dan pembayaran sudah ditandai `[UNTESTED]`. Perlu diuji menggunakan sesi/token user dan kafe dengan metode bayar aktif.
+- **Catatan:** UI menampilkan QR Midtrans ketika endpoint QRIS gateway mengembalikan `qr_url`. Metode pembayaran manual mengikuti status menunggu konfirmasi kafe.
+- **AI:** Codex
+- **Prompt:** "oke, kita perbaiki bagian profil, dan keranjang, buat semua kebutuhan laman ini, dan kalo ada perubahan untuk tampilan frontendnya ikuti struktur dari frontend yang ada"

@@ -23,7 +23,7 @@ class CafeCatalogController extends Controller
             'facility_ids' => ['sometimes', 'array', 'max:20'],
             'facility_ids.*' => ['integer', 'exists:facilities,id'],
             'min_rating' => ['sometimes', 'numeric', 'between:0,5'],
-            'self_roasting' => ['sometimes', 'boolean'],
+            'self_brewing' => ['sometimes', 'boolean'], 'self_roasting' => ['sometimes', 'boolean'],
             'open_now' => ['sometimes', 'boolean'],
             'sort' => ['sometimes', 'in:rating,newest,price_asc,price_desc,name'],
             'cursor' => ['sometimes', 'string', 'max:100'],
@@ -38,15 +38,13 @@ class CafeCatalogController extends Controller
             });
             if ($request->user()) (new DiscoveryController())->recordSearch($request, $data['q']);
         }
-        foreach (['area_id', 'has_self_roasting'] as $field) {
-            $input = $field === 'has_self_roasting' ? 'self_roasting' : $field;
-            if (array_key_exists($input, $data)) {
-                $query->where($field, $data[$input]);
-            }
+        foreach (['area_id' => 'area_id', 'has_self_brewing' => 'self_brewing'] as $field => $input) {
+            $legacy = $field === 'has_self_brewing' ? 'self_roasting' : $input;
+            if (array_key_exists($input, $data) || array_key_exists($legacy, $data)) $query->where($field, $data[$input] ?? $data[$legacy]);
         }
         if (isset($data['price_range'])) $query->whereIn('price_range_new', $data['price_range']);
         if (isset($data['min_rating'])) $query->where('avg_rating', '>=', $data['min_rating']);
-        foreach ([['bean_type_id', 'cafe_beans', 'bean_type_id'], ['roast_level_id', 'cafe_roast_levels', 'roast_level_id'], ['brew_method_id', 'cafe_brew_methods', 'brew_method_id']] as [$input, $table, $column]) {
+        foreach ([['bean_type_id', 'cafe_bean_types', 'bean_type_id'], ['roast_level_id', 'cafe_roast_levels', 'roast_level_id'], ['brew_method_id', 'cafe_brew_methods', 'brew_method_id']] as [$input, $table, $column]) {
             if (isset($data[$input])) $query->whereExists(fn ($sub) => $sub->selectRaw('1')->from($table)->whereColumn($table . '.cafe_id', 'cafes.id')->where($table . '.' . $column, $data[$input]));
         }
         foreach ($data['facility_ids'] ?? [] as $facilityId) {
@@ -126,6 +124,9 @@ class CafeCatalogController extends Controller
             }
         }
         $data = $this->cafeItem($cafe);
+        $data['is_saved'] = $request->user()
+            ? DB::table('user_saved_cafes')->where('user_id', $request->user()->id)->where('cafe_id', $cafe->id)->exists()
+            : false;
         $data['photos'] = DB::table('cafe_photos')->where('cafe_id', $cafe->id)->orderByDesc('is_cover')->orderBy('id')->get(['path as url', 'caption', 'is_cover']);
         $data['opening_hours'] = DB::table('opening_hours')->where('cafe_id', $cafe->id)->orderBy('day')->get(['day', 'open_time', 'close_time', 'is_closed']);
         $today = now('Asia/Jakarta');
@@ -135,7 +136,7 @@ class CafeCatalogController extends Controller
             && ($hours->close_time < $hours->open_time ? ($nowTime >= $hours->open_time || $nowTime <= $hours->close_time) : ($nowTime >= $hours->open_time && $nowTime <= $hours->close_time));
         $data['is_open_now'] = (bool) $isOpen;
         $data['open_until'] = $isOpen ? $hours->close_time : null;
-        $data['beans'] = $this->relatedNames('cafe_beans', 'bean_types', 'bean_type_id', $cafe->id);
+        $data['beans'] = $this->relatedNames('cafe_bean_types', 'bean_types', 'bean_type_id', $cafe->id);
         $data['species'] = $this->relatedNames('cafe_species', 'coffee_species', 'species_id', $cafe->id);
         $data['roast_levels'] = $this->relatedNames('cafe_roast_levels', 'roast_levels', 'roast_level_id', $cafe->id);
         $data['brew_methods'] = $this->relatedNames('cafe_brew_methods', 'brew_methods', 'brew_method_id', $cafe->id);
@@ -220,6 +221,7 @@ class CafeCatalogController extends Controller
             ->orderBy('menu_items.sort_order')
             ->orderBy('menu_items.name')
             ->get([
+                'menu_items.id',
                 'menu_items.public_id',
                 'menu_items.name',
                 'menu_items.description',
@@ -231,6 +233,7 @@ class CafeCatalogController extends Controller
                 'menu_categories.slug as category_slug',
             ])
             ->map(fn (object $row): array => [
+                'id' => (int) $row->id,
                 'public_id' => $row->public_id,
                 'name' => $row->name,
                 'description' => $row->description,
@@ -267,7 +270,7 @@ class CafeCatalogController extends Controller
 
     private function cafeItem(object $row): array
     {
-        $item = ['public_id' => $row->public_id, 'name' => $row->name, 'slug' => $row->slug, 'tagline' => $row->tagline ?? null, 'address' => $row->address, 'area_id' => $row->area_id, 'price_range' => (int) ($row->price_range_new ?? 2), 'avg_rating' => (float) $row->avg_rating, 'review_count' => (int) $row->review_count, 'cover_photo' => $row->cover_photo, 'latitude' => (float) $row->latitude, 'longitude' => (float) $row->longitude];
+        $item = ['public_id' => $row->public_id, 'name' => $row->name, 'slug' => $row->slug, 'tagline' => $row->tagline ?? null, 'coffee_note' => $row->coffee_note ?? null, 'address' => $row->address, 'area_id' => $row->area_id, 'price_range' => (int) ($row->price_range_new ?? 2), 'avg_rating' => (float) $row->avg_rating, 'review_count' => (int) $row->review_count, 'cover_photo' => $row->cover_photo, 'latitude' => (float) $row->latitude, 'longitude' => (float) $row->longitude];
         if (isset($row->distance_km)) $item['distance_km'] = round((float) $row->distance_km, 2);
         if (isset($row->featured_label)) $item['featured_label'] = $row->featured_label;
         return $item;

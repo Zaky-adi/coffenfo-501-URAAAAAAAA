@@ -1,9 +1,9 @@
-# API Task Tracker
+﻿# API Task Tracker
 
 ## Informasi Dokumen
 
 - **Tanggal dibuat:** 2026-10-28
-- **Tanggal revisi terakhir:** 2026-10-29
+- **Tanggal revisi terakhir:** 2026-12-01
 - **Sumber urutan:** `API_RULES.md` bagian 11 dan `PRD.md` bagian 5 serta 14.
 - **Base path:** `/api/v1`
 - **AI yang digunakan untuk membuat dokumen ini:** Codex
@@ -15,10 +15,15 @@
 - **Revisi:** implementasi sudah ada, tetapi masih ada gap, bug, atau verifikasi yang belum selesai.
 
 > Task register berstatus **Revisi**, bukan Selesai: database yang dites belum memiliki kolom `users.public_id`, dan masih ada persyaratan serta alur verifikasi email yang belum ditangani tuntas.
+**Pembaruan pengerjaan:** Task 23 diimplementasikan pada 2026-11-30 dengan status **Untested**; belum diverifikasi lewat runtime/Postman.
+Task 24–26 diimplementasikan pada 2026-11-30 dengan status **Untested**; belum diverifikasi lewat runtime/Postman.
+Task 36–40 diimplementasikan pada 2026-12-01 dengan status **Untested**; Task 40 baru menyediakan persetujuan dan antrean WhatsApp, pengiriman provider/worker belum tersedia. Task 41 kini memiliki konfigurasi dan alur QRIS Midtrans Core API, tetapi masih **Revisi/Untested** sampai kredensial sandbox diisi dan callback diuji.
+Validasi sintaks PHP dan pemuatan route untuk Task 36–40 lulus; ini bukan pengujian fungsional. Jalankan migrasi baru sebelum mencoba task 39/40 di Postman.
+
 
 ## Daftar Task Menurut Urutan Pengerjaan
 
-Tanggal pada task yang belum dimulai dibiarkan `ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â`. Isi tanggal dibuat saat implementasi dimulai, tanggal revisi setiap kali ada perubahan, dan prompt implementasi pada saat pengerjaan. `P-03` merujuk ke permintaan menyusun urutan API; spesifikasi tiap task tetap mengacu ke API_RULES.md dan PRD.md.
+Tanggal pada task yang belum dimulai dibiarkan `ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â`. Isi tanggal dibuat saat implementasi dimulai, tanggal revisi setiap kali ada perubahan, dan prompt implementasi pada saat pengerjaan. `P-03` merujuk ke permintaan menyusun urutan API; spesifikasi tiap task tetap mengacu ke API_RULES.md dan PRD.md.
 
 | Urutan | Modul | Task dan endpoint | Status | Tanggal dibuat | Tanggal revisi | Prompt |
 |---:|---|---|---|---|---|---|
@@ -44,18 +49,26 @@ Tanggal pada task yang belum dimulai dibiarkan `ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚
 | 20 | 06 Review | Helpful dan laporan review: `PUT/DELETE /reviews/{id}/helpful`, `POST /reviews/{id}/reports` | **Revisi** | 2026-11-26 | 2026-11-26 | P-26 |
 | 21 | 06/09 Review & Admin | Moderasi, laporan, testimoni, dashboard: `/admin/reviews*`, `/admin/reports*`, `/admin/dashboard/summary` | **Revisi** | 2026-11-26 | 2026-11-26 | P-26 |
 | 22 | 07 Poin | Saldo dan ledger: `GET /me/points`, `GET /me/points/ledger`; pemberian poin internal saat review disetujui | **Selesai** | 2026-11-26 | 2026-11-27 | P-27 |
-| 23 | 07 Voucher | Lihat dan tukar voucher: `GET /cafes/{id}/vouchers`, `POST /vouchers/{id}/redeem`, `GET /me/vouchers` | Belum | ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â | ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â | Belum ada prompt implementasi; spesifikasi API_RULES/PRD |
-| 24 | 07 Voucher | Kelola dan verifikasi voucher pemilik cafe: `/owner/cafes/{id}/vouchers`, `/owner/vouchers/{id}`, `/owner/voucher-redemptions/*` | Belum | ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â | ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â | Belum ada prompt implementasi; spesifikasi API_RULES/PRD |
-| 25 | 07/09 Admin | Aturan poin dan audit: `GET/PATCH /admin/point-rules`, `GET /admin/audit-logs` | Belum | ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â | ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â | Belum ada prompt implementasi; spesifikasi API_RULES/PRD |
-| 26 | 09 Admin | Pengaturan aplikasi dan user: `GET/PATCH /admin/settings`, `/admin/users` | Belum | ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â | ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â | Belum ada prompt implementasi; spesifikasi API_RULES/PRD |
-| 27 | 09/13 Notifikasi & Mobile | Notifikasi, perangkat, dan preferensi push: `/me/notifications*`, `/me/devices*`, `GET/PUT /me/notification-preferences` | Belum | ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â | ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â | Belum ada prompt implementasi; spesifikasi API_RULES/PRD |
-| 28 | 12 Privasi | Persetujuan, event, dan lokasi: `GET/PUT /me/privacy`, `POST /me/events`, `PUT /me/location`, `DELETE /me/personalization` | Belum | ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â | ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â | Belum ada prompt implementasi; spesifikasi API_RULES/PRD |
-| 29 | 08 Order (opsional) | Keranjang: `GET /cart`, `PUT/DELETE /cart/items/{menu_item_id}`, `DELETE /cart` | Belum | ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â | ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â | Belum ada prompt implementasi; spesifikasi API_RULES/PRD |
-| 30 | 08 Order (opsional) | Checkout, pembayaran, dan riwayat: `POST /orders`, `GET /orders/{id}`, `GET /me/orders`, cancel, payments, webhook | Belum | ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â | ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â | Belum ada prompt implementasi; spesifikasi API_RULES/PRD |
-| 31 | 08 Order (opsional) | Pengelolaan order pemilik dan SSE opsional: `GET /owner/orders`, `PATCH /owner/orders/{id}/status`, `GET /owner/dashboard/summary`, `GET /orders/{id}/stream` | Belum | ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â | ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â | Belum ada prompt implementasi; spesifikasi API_RULES/PRD |
-| 32 | 12 Rekomendasi | Feed tahap B: `GET /me/feed`, hide/unhide cafe, `GET /me/taste-profile` | Belum | ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â | ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â | Belum ada prompt implementasi; spesifikasi API_RULES/PRD |
-| 33 | 12 Admin Rekomendasi | Tahap C: `/admin/reco/models*`, `GET /admin/reco/metrics`, `POST /admin/reco/recompute` | Belum | ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â | ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â | Belum ada prompt implementasi; spesifikasi API_RULES/PRD |
+| 23 | 07 Voucher | Lihat dan tukar voucher: `GET /cafes/{id}/vouchers`, `POST /vouchers/{id}/redeem`, `GET /me/vouchers` | **Untested** | 2026-11-30 | 2026-11-30 | P-28 |
+| 24 | 07 Voucher | Kelola dan verifikasi voucher pemilik cafe: `/owner/cafes/{id}/vouchers`, `/owner/vouchers/{id}`, `/owner/voucher-redemptions/*` | **Untested** | 2026-11-30 | 2026-11-30 | P-29 |
+| 25 | 07/09 Admin | Aturan poin dan audit: `GET/PATCH /admin/point-rules`, `GET /admin/audit-logs` | **Untested** | 2026-11-30 | 2026-11-30 | P-29 |
+| 26 | 09 Admin | Pengaturan aplikasi dan user: `GET/PATCH /admin/settings`, `/admin/users` | **Untested** | 2026-11-30 | 2026-11-30 | P-29 |
+| 27 | 09/13 Notifikasi & Mobile | Notifikasi, perangkat, dan preferensi push: `/me/notifications*`, `/me/devices*`, `GET/PUT /me/notification-preferences` | **Untested — preferensi owner/admin belum tersedia** | 2026-11-30 | 2026-11-30 | P-30 |
+| 28 | 12 Privasi | Persetujuan, event, dan lokasi: `GET/PUT /me/privacy`, `POST /me/events`, `PUT /me/location`, `DELETE /me/personalization` | **Untested** | 2026-11-30 | 2026-11-30 | P-30 |
+| 29 | 08 Order (opsional) | Keranjang: `GET /cart`, `PUT/DELETE /cart/items/{menu_item_id}`, `DELETE /cart` | **Untested** | 2026-11-30 | 2026-11-30 | P-30 |
+| 30 | 08 Order (opsional) | Checkout pengguna login dan riwayat: `POST /orders`, `GET /orders/{public_id}`, `GET /me/orders`, pembatalan; pembayaran Task 41 | **Untested** | 2026-12-01 | 2026-12-01 | P-31 |
+| 31 | 08 Order (opsional) | Order pemilik dan ringkasan: `GET /owner/cafes/{id}/orders`, `PATCH /owner/orders/{id}/status`, `GET /owner/dashboard/summary`; SSE opsional belum dibuat | **Untested** | 2026-12-01 | 2026-12-01 | P-31 |
+| 32 | 12 Rekomendasi | Feed tahap B: `GET /me/feed`, hide/unhide cafe, `GET /me/taste-profile` | **Untested** | 2026-12-01 | 2026-12-01 | P-31 |
+| 33 | 12 Admin Rekomendasi | Model dan A/B: `/admin/reco/models*`, `GET /admin/reco/metrics`, `POST /admin/reco/recompute` | **Untested** | 2026-12-01 | 2026-12-01 | P-31 |
 
+| 34 | 02/13 Auth & Mobile | Sesi aktif/revoke, `GET /app/config`, ganti password awal mitra: `/me/sessions*`, `/auth/change-initial-password` | **Untested** | 2026-12-01 | 2026-12-01 | P-31 |
+| 35 | 01/14 Master & Beans | Master proses/cita rasa/harga/tag, katalog beans admin dan inventaris beans cafe | **Untested** | 2026-12-01 | 2026-12-01 | P-31 |
+| 36 | 03/14 Kemitraan | Cek status publik dan alur approve/reject yang membuat akun owner+cafe: `POST /partnership-requests/status`, `/admin/partnership-requests/{id}/approve|reject` | **Untested** | 2026-12-01 | 2026-12-01 | P-32 |
+| 37 | 03/04/14 Panel Pemilik & Katalog | Dashboard/export cafe, lokasi/visibility, filter tags, panel review (reply/report), profil owner, dan hapus menu: `/owner/cafes/{id}/*`, `/owner/reviews*`, `/owner/me`, `/owner/menu/{id}` | **Untested** | 2026-12-01 | 2026-12-01 | P-32 |
+| 38 | 06/09/14 Panel Admin | Verifikasi/arsip cafe, aktivitas/dashboard alias, detail/assign/resolve laporan, kata moderasi, preferensi admin/owner, endpoint status user sesuai kontrak | **Untested** | 2026-12-01 | 2026-12-01 | P-32 |
+| 39 | 08 Order & QR Meja | Pengaturan meja cafe, token QR, menu publik ketika QR dipindai, serta checkout guest; pembayaran mengikuti Task 41 | **Untested** | 2026-12-01 | 2026-12-01 | P-32 |
+| 40 | 13 Notifikasi WhatsApp | Persetujuan WhatsApp, enqueue template pesan transactional melalui provider, status delivery/outbox; integrasi gateway Meta Cloud API | **Untested — outbox only** | 2026-12-01 | 2026-12-01 | P-32 |
+| 41 | 08 Pembayaran | Metode QRIS (statis/Midtrans gateway), transfer bank, debit, tunai; pembayaran manual kasir, notifikasi Midtrans bertanda tangan dan status | **Untested — butuh kredensial sandbox** | 2026-12-01 | 2026-12-01 | P-33, P-34 |
 ## Catatan Task Register
 
 - Endpoint refresh, logout sesi saat ini, dan logout semua sudah ditambahkan. Refresh merotasi token, menyimpan hash token baru, memberi grace window 20 detik untuk request paralel, serta mencabut satu family saat reuse terdeteksi di luar grace window. Task masih **Revisi** sampai request Postman diverifikasi terhadap database aktif.
@@ -74,73 +87,73 @@ Tanggal pada task yang belum dimulai dibiarkan `ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚
 
 ## Riwayat Prompt
 
-### P-01 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Pembuatan awal API register
+### P-01 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Pembuatan awal API register
 
 **Tanggal:** 2026-10-26 (tercatat pada `log_api.md`)
 
 > sekarang kita mulai dengan membuat api register, untuk setiap api yang telah kita bikin buat juga cara pengetesannya di postman, dan catat log pembuat api, bikin file .md dengan nama log_api.md, catat nomor modulnya, status pengerjaan, tanggal pengerjaan, apa yang dikerjakan, serta prompt yang di berikan
 
-### P-02 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Pemeriksaan dan revisi API register
+### P-02 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Pemeriksaan dan revisi API register
 
 **Tanggal:** 2026-10-28
 
 > baca API_RUPES.md dan PRD.md, coba liat api register yang dibikin sudah sesuai dengan ketentuan yang ada di file .md itu, kalo belum saya izin kan untuk mengubahnya setiap perubahan dicatat dilog_api.md ikuti format penulisan di log+api.md dan tulis saya menggunakan ai apa sebagai contoh saya menggunakan codex untuk menheksekusi prompt ini
 
-### P-03 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Permintaan menyusun urutan API
+### P-03 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Permintaan menyusun urutan API
 
 **Tanggal:** 2026-10-28
 
 > baca API_RULES.md dan PRD.md, selanjutnya api apa yang harus kita buat, berikan saran jangan langsung buat beri list apinya sesuai urutan
 
-### P-04 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Pembuatan tracker API
+### P-04 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Pembuatan tracker API
 
 **Tanggal:** 2026-10-28
 
 > sepertinya kita perlu bikin lagi satu md namanya api task yang berisi task apa aja yang harus dibikin dari apinya dan daftar task yang sudah selesai, belum, dan revisi, tanggal buat, tanggal revisi, dan prompt juga dicatat
 
-### P-05 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Verifikasi email dan lupa kata sandi
+### P-05 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Verifikasi email dan lupa kata sandi
 
 **Tanggal:** 2026-10-28
 
 > oke ayo kita bikin verify email dan forgot password
 
-### P-06 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Perbaikan fatal error validasi register
+### P-06 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Perbaikan fatal error validasi register
 
 **Tanggal:** 2026-10-28
 
 > {"message":"Could not check compatibility between App\\Http\\Requests\\RegisterRequest::withValidator(App\\Http\\Requests\\Validator $validator): void and App\\Http\\Requests\\ApiFormRequest::withValidator(Illuminate\\Contracts\\Validation\\Validator $validator): void, because class App\\Http\\Requests\\Validator is not available"} ini kenapa
 
-### P-07 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Pengiriman langsung tautan verifikasi dan kirim ulang
+### P-07 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Pengiriman langsung tautan verifikasi dan kirim ulang
 
 **Tanggal:** 2026-10-28
 
 > kalo langsung bikinkan yang bisa kirim link verify email ke email langsung bagaimana, kita buat langsung
 
-### P-08 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Konfigurasi SMTP Brevo
+### P-08 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Konfigurasi SMTP Brevo
 
 **Tanggal:** 2026-10-28
 
 > untuk smtpnya saya mau gunakan brevo, konfigurasikan sekarang
 
-### P-09 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Tautan verifikasi tidak masuk setelah konfigurasi SMTP
+### P-09 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Tautan verifikasi tidak masuk setelah konfigurasi SMTP
 
 **Tanggal:** 2026-10-28
 
 > saya sudah setting dienv tetap belum masuk link verifynya
 
-### P-10 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Tautan email membuka halaman Not Found
+### P-10 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Tautan email membuka halaman Not Found
 
 **Tanggal:** 2026-10-28
 
 > sudah bisa, tapi klik urlnya not found
 
-### P-11 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Tautan reset password membuka halaman Not Found
+### P-11 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Tautan reset password membuka halaman Not Found
 
 **Tanggal:** 2026-10-29
 
 > dibagian reset password berhasil mengirim link ke email untuk reset tapi masi not found saat dipencet
 
-### P-12 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Catat waktu perubahan password
+### P-12 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Catat waktu perubahan password
 
 **Tanggal:** 2026-10-29
 
@@ -150,20 +163,20 @@ Tanggal pada task yang belum dimulai dibiarkan `ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚
 
 Saat task mulai atau berubah, perbarui status, tanggal dibuat/revisi, dan tambahkan prompt yang memicu pekerjaan pada tabel. Jika ada perubahan implementasi, catat juga di `log_api.md`.
 
-### Catatan P-16 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Profil pengguna
+### Catatan P-16 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Profil pengguna
 
 - Endpoint profil, perubahan kata sandi, preferensi, anonimisasi akun, dan skenario Postman sudah ditambahkan.
 - Status **Revisi** karena alur belum dijalankan terhadap database aktif; upload avatar memerlukan endpoint presigned upload yang belum dikerjakan.
 - `API_RULES.md` menyebut preferensi `bean_type_id`, sedangkan skema aktif memakai tabel `bean_types`; implementasi mengikuti skema repository.
 
-### Catatan P-17 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Master data
+### Catatan P-17 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Master data
 
 - Endpoint publik untuk tujuh master, cache 1 jam dengan ETag/If-None-Match, serta endpoint admin create/update dan audit sudah dibuat.
 - Status **Revisi** sampai migrasi `2026_10_31_000001` dijalankan dan endpoint diverifikasi memakai akun admin/database.
 - Tabel `areas`, `bean_types`, `facilities`, dan `menu_categories` memerlukan `is_active`/`sort_order`; migrasi menambah kolom yang belum ada.
 - Current master tables use numeric IDs as foreign-key references and do not have public UUIDs; API responses retain these IDs for compatibility with current schema.
 
-### Catatan P-18 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Katalog, kemitraan, dan pengelolaan cafe
+### Catatan P-18 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Katalog, kemitraan, dan pengelolaan cafe
 
 - Endpoint katalog publik, form kemitraan + antrean admin, pengelolaan cafe admin/pemilik, status penerimaan pesanan, dan cafe pilihan ditambahkan.
 - Status **Revisi** sampai migrasi idempotensi kemitraan dan request Postman dijalankan di database aktif.
@@ -172,80 +185,95 @@ Saat task mulai atau berubah, perbarui status, tanggal dibuat/revisi, dan tambah
 - Pemilik dibatasi ke cafe dengan `owner_id` miliknya, dan status cafe hanya dapat diubah admin.
 
 
-### P-13 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Implementasi endpoint login
+### P-13 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Implementasi endpoint login
 
 **Tanggal:** 2026-10-29
 
 > kita bikin endpoint login dulu
 
 
-### P-14 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Perbaikan pemanggilan pencatatan login
+### P-14 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Perbaikan pemanggilan pencatatan login
 
 **Tanggal:** 2026-10-29
 
 > {"message": "Method App\\Http\\Controllers\\Auth\\LoginController::insertAttempt does not exist."} ini error karna apa?
 
 
-### P-15 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Implementasi refresh dan logout
+### P-15 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Implementasi refresh dan logout
 
 **Tanggal:** 2026-10-29
 
 > oke sekarang kita bikin refresh dan logoutnya
 
-### P-19 ÃƒÂ¯Ã‚Â¿Ã‚Â½ Implementasi menu publik cafe
+### P-19 ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¿Ãƒâ€šÃ‚Â½ Implementasi menu publik cafe
 
 **Tanggal:** 2026-11-04
 
 > kerjakan modul 04 tapi kita kerjakan yang public dulu
 
-### P-20 ÃƒÂ¯Ã‚Â¿Ã‚Â½ Implementasi kelola menu pemilik cafe
+### P-20 ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¿Ãƒâ€šÃ‚Â½ Implementasi kelola menu pemilik cafe
 
 **Tanggal:** 2026-11-04
 
 > sekarang kita bikin api modul 4 bagian owner cafe, dan juga berikan tanda untuk api yang kita bikin dan yang terakhir kita commit belum saya test jadi tandain sebagai untested di file .jsonnya untuk yang saya tandai tadi
 
 
-### P-21 Ã¢â‚¬â€ Implementasi Discovery (Wishlist, Recent Cafes, Search History)
+### P-21 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Implementasi Discovery (Wishlist, Recent Cafes, Search History)
 
 **Tanggal:** 2026-11-04
 
 > kita bikin discovery
 
-### P-22 Ã¢â‚¬â€ Verifikasi Pengujian Modul Auth, Profile, dan Master Data
+### P-22 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Verifikasi Pengujian Modul Auth, Profile, dan Master Data
 
 **Tanggal:** 2026-11-25
 
 > untuk bagian auth, profile, master data itu sudah saya test dan berhasil jadi perbarui lagi task yang sudah, dan belumnya
 
 
-### P-23 Ã¢â‚¬â€ Implementasi Baca Review & Ringkasan Rating Kafe
+### P-23 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Implementasi Baca Review & Ringkasan Rating Kafe
 
 __Tanggal:__ 2026-11-25
 
 > ayok kita bikin task 17
 
 
-### P-24 Ã¢â‚¬â€ Implementasi Buat, Edit, dan Hapus Review (Task 18)
+### P-24 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Implementasi Buat, Edit, dan Hapus Review (Task 18)
 
 __Tanggal:__ 2026-11-25
 
 > selanjutnya kita bikin task 18
 
 
-### P-25 Ã¢â‚¬â€ Implementasi Foto Review dan Presigned Upload (Task 19)
+### P-25 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Implementasi Foto Review dan Presigned Upload (Task 19)
 
 **Tanggal:** 2026-11-26
 
 > ayok kita kerjakan task 19
 
-### P-26 Ã¢â‚¬â€ Implementasi Helpful, Laporan Review, Moderasi Admin, dan Dashboard Summary (Task 20 & 21)
+### P-26 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Implementasi Helpful, Laporan Review, Moderasi Admin, dan Dashboard Summary (Task 20 & 21)
 
 **Tanggal:** 2026-11-26
 
 > lanjut ke task 20 dan 21, setelah selesai berikan daftar list api yang perlu saya test nanti
 
-### P-27 â€” Implementasi Saldo dan Riwayat Buku Besar Poin (Task 22)
+### P-27 Ã¢â‚¬â€ Implementasi Saldo dan Riwayat Buku Besar Poin (Task 22)
 
 **Tanggal:** 2026-11-26
 
 > sekarang kita lanjut ke task 22
+
+Task 27–29 diimplementasikan pada 2026-11-30 dengan status **Untested**; belum diverifikasi lewat runtime/Postman.
+Task 30–35 diimplementasikan pada 2026-12-01 dengan status **Untested**; request pengujiannya tersedia di koleksi Postman.
+
+### P-31 - Implementasi Task API 30-35
+
+**Tanggal:** 2026-12-01
+
+> lanjut, kita bikin langsung 6 task
+
+### P-34 - Integrasi Payment Gateway Midtrans
+
+**Tanggal:** 2026-12-01
+
+> oke kita menggunakan midtrans, bisa setupkan untuk saya

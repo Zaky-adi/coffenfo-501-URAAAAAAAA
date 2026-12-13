@@ -3,8 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Dashboard Overview') - Coffenfo Owner</title>
-    <link rel="icon" href="{{ asset('images/logo_icon.png') }}">
+    <link rel="icon" href="{{ asset('images/coffenfo-logo.jpg') }}">
 
     {{-- Fonts & Bootstrap 5 & Icons --}}
     <link href="https://fonts.googleapis.com/css2?family=Lora:wght@600&display=swap" rel="stylesheet">

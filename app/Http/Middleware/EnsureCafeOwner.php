@@ -11,6 +11,7 @@ class EnsureCafeOwner
     public function handle(Request $request, Closure $next)
     {
         if ($request->user()?->role !== 'owner') {
+            if (!$request->expectsJson()) return redirect()->route('login')->withErrors(['login' => 'Akses ditolak.']);
             return response()->json(['success' => false, 'error' => ['code' => 'FORBIDDEN', 'message' => 'Akses ditolak.', 'details' => []], 'request_id' => (string) Str::uuid()], 403);
         }
         return $next($request);

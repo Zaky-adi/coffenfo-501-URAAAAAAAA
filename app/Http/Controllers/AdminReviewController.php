@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class AdminReviewController extends Controller
 {
@@ -41,7 +42,14 @@ class AdminReviewController extends Controller
                 'cafes.name as cafe_name',
             ]);
 
-        if ($status) {
+        if ($status === 'reported') {
+            $query->whereExists(function ($reports) {
+                $reports->selectRaw('1')
+                    ->from('review_reports')
+                    ->whereColumn('review_reports.review_id', 'reviews.id')
+                    ->where('review_reports.status', 'open');
+            });
+        } elseif ($status) {
             $query->where('reviews.status', $status);
         }
         if ($cafeId) {
@@ -132,7 +140,7 @@ class AdminReviewController extends Controller
     public function moderate(Request $request, string $reviewPublicId): JsonResponse
     {
         $data = $request->validate([
-            'action' => ['required', 'string', 'in:approve,reject'],
+            'action' => ['required', 'string', 'in:approve,reject,hide,unhide'],
             'reason' => ['nullable', 'string', 'max:255', 'required_if:action,reject'],
         ]);
 
@@ -149,7 +157,16 @@ class AdminReviewController extends Controller
             ], 404);
         }
 
-        $this->executeModeration($review, $data['action'], $data['reason'] ?? null, (int) $admin->id, $admin->role ?? 'admin', $request->ip(), (string) $request->userAgent());
+        if (in_array($data['action'], ['hide', 'unhide'], true)) {
+            $nextStatus = $data['action'] === 'hide' ? 'hidden' : 'approved';
+            if (($data['action'] === 'hide' && $review->status === 'hidden') || ($data['action'] === 'unhide' && $review->status !== 'hidden')) return response()->json(['success' => false, 'error' => ['code' => 'STATUS_CONFLICT', 'message' => 'Status ulasan tidak mendukung tindakan ini.']], 409);
+            DB::transaction(function () use ($request, $review, $admin, $nextStatus, $data): void {
+                DB::table('reviews')->where('id', $review->id)->update(['status' => $nextStatus, 'moderated_by' => $admin->id, 'moderated_at' => now(), 'updated_at' => now()]);
+                DB::table('audit_logs')->insert(['actor_user_id' => $admin->id, 'actor_role' => $admin->role, 'action' => 'review.'.$data['action'], 'entity_type' => 'review', 'entity_id' => $review->public_id, 'ip_address' => $request->ip(), 'user_agent' => substr((string) $request->userAgent(), 0, 255), 'metadata' => json_encode(['reason' => $data['reason'] ?? null], JSON_THROW_ON_ERROR), 'created_at' => now()]);
+            });
+        } else {
+            $this->executeModeration($review, $data['action'], $data['reason'] ?? null, (int) $admin->id, $admin->role ?? 'admin', $request->ip(), (string) $request->userAgent());
+        }
 
         $updated = DB::table('reviews')->where('id', $review->id)->first();
 
@@ -327,8 +344,12 @@ class AdminReviewController extends Controller
     public function handleReport(Request $request, int $id): JsonResponse
     {
         $data = $request->validate([
-            'status' => ['required', 'string', 'in:resolved,dismissed'],
+            'status' => ['sometimes', 'string', 'in:open,in_review,resolved,dismissed'],
+            'assigned_to' => ['sometimes', 'nullable', 'integer', Rule::exists('users', 'id')->where('role', 'admin')],
+            'internal_note' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'resolution' => ['sometimes', 'nullable', 'string', 'max:30'],
         ]);
+        if (!$data) return response()->json(['success' => false, 'error' => ['code' => 'VALIDATION_ERROR', 'message' => 'Perubahan laporan harus diisi.']], 422);
 
         $admin = $request->user();
         $report = DB::table('review_reports')->where('id', $id)->first();
@@ -342,15 +363,13 @@ class AdminReviewController extends Controller
         $review = DB::table('reviews')->where('id', $report->review_id)->first();
 
         DB::transaction(function () use ($report, $review, $data, $admin, $request) {
-            DB::table('review_reports')->where('id', $report->id)->update([
-                'status' => $data['status'],
-                'handled_by' => $admin->id,
-                'handled_at' => now(),
-                'updated_at' => now(),
-            ]);
+            $changes = array_intersect_key($data, array_flip(['status', 'assigned_to', 'internal_note', 'resolution']));
+            if (isset($data['status']) && in_array($data['status'], ['resolved', 'dismissed'], true)) { $changes['handled_by'] = $admin->id; $changes['handled_at'] = now(); }
+            $changes['updated_at'] = now();
+            DB::table('review_reports')->where('id', $report->id)->update($changes);
 
             if ($review) {
-                if ($data['status'] === 'resolved') {
+                if (($data['status'] ?? null) === 'resolved' && ($data['resolution'] ?? null) === 'review_hidden') {
                     DB::table('reviews')->where('id', $review->id)->update([
                         'status' => 'rejected',
                         'rejection_reason' => 'Laporan pelanggaran ditindaklanjuti admin',
@@ -359,7 +378,7 @@ class AdminReviewController extends Controller
                         'updated_at' => now(),
                     ]);
                     (new ReviewController())->recalcCafeRating((int) $review->cafe_id);
-                } elseif ($data['status'] === 'dismissed') {
+                } elseif (($data['status'] ?? null) === 'dismissed') {
                     $otherOpenReports = DB::table('review_reports')
                         ->where('review_id', $review->id)
                         ->where('status', 'open')
@@ -382,7 +401,7 @@ class AdminReviewController extends Controller
                 'entity_id' => (string) $report->id,
                 'ip_address' => $request->ip(),
                 'user_agent' => substr((string) $request->userAgent(), 0, 255),
-                'metadata' => json_encode(['status' => $data['status'], 'review_id' => $review ? $review->id : null]),
+                'metadata' => json_encode(['changes' => $data, 'review_id' => $review ? $review->id : null]),
                 'created_at' => now(),
             ]);
         });
@@ -391,7 +410,8 @@ class AdminReviewController extends Controller
             'success' => true,
             'data' => [
                 'id' => $id,
-                'status' => $data['status'],
+                'status' => $data['status'] ?? $report->status,
+                'assigned_to' => $data['assigned_to'] ?? $report->assigned_to,
             ],
             'message' => 'Laporan berhasil ditangani.',
         ]);
@@ -401,7 +421,15 @@ class AdminReviewController extends Controller
     {
         $activeCafes = DB::table('cafes')->where('status', 'active')->whereNull('deleted_at')->count();
         $pendingReviews = DB::table('reviews')->where('status', 'pending')->whereNull('deleted_at')->count();
-        $reportedReviews = DB::table('reviews')->where('status', 'reported')->whereNull('deleted_at')->count();
+        $reportedReviews = DB::table('reviews')
+            ->whereNull('deleted_at')
+            ->whereExists(function ($reports) {
+                $reports->selectRaw('1')
+                    ->from('review_reports')
+                    ->whereColumn('review_reports.review_id', 'reviews.id')
+                    ->where('review_reports.status', 'open');
+            })
+            ->count();
         $openReports = DB::table('review_reports')->where('status', 'open')->count();
         $pendingPartnerships = DB::table('partnership_requests')->where('status', 'pending')->count();
 

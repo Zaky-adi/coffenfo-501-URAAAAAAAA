@@ -9,6 +9,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const photoInput = document.getElementById('ownerPhotoInput');
     const qrisToggle = document.getElementById('payQrisToggle');
     const qrisMerchantInput = document.getElementById('qrisMerchantName');
+    const saveButton = document.getElementById('saveSettingsBtn');
+    const cafeId = form.dataset.cafeId;
 
     const savedModalEl = document.getElementById('ownerSettingsSavedModal');
     const savedModal = savedModalEl && window.bootstrap ? new bootstrap.Modal(savedModalEl) : null;
@@ -102,7 +104,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // 6. Save -> validate password fields (if filled) and show Frame 27 modal
-    form.addEventListener('submit', (event) => {
+    form.addEventListener('submit', async (event) => {
         event.preventDefault();
 
         const newPwd = document.getElementById('newPassword')?.value || '';
@@ -120,11 +122,44 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        lastSavedSnapshot = captureSnapshot();
-        document.getElementById('currentPassword').value = '';
-        document.getElementById('newPassword').value = '';
-        document.getElementById('confirmPassword').value = '';
+        if (!cafeId) {
+            alert('Kafe belum terdaftar. Daftarkan kafe sebelum menyimpan metode pembayaran.');
+            return;
+        }
 
-        savedModal?.show();
+        saveButton.disabled = true;
+        try {
+            const response = await fetch(`/api/v1/owner/cafes/${cafeId}/payment-methods`, {
+                method: 'PUT',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                },
+                body: JSON.stringify({
+                    methods: [
+                        { method: 'qris', is_enabled: qrisToggle.checked, qris_mode: qrisToggle.checked ? 'gateway' : null, qris_merchant_name: qrisMerchantInput.value.trim() || null },
+                        { method: 'cash', is_enabled: document.getElementById('payCashToggle').checked },
+                        { method: 'debit_card', is_enabled: document.getElementById('payDebitToggle').checked },
+                    ],
+                }),
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success) {
+                const validationMessage = Object.values(result.errors || {}).flat()[0];
+                throw new Error(result.error?.message || validationMessage || result.message || 'Metode pembayaran gagal disimpan.');
+            }
+
+            lastSavedSnapshot = captureSnapshot();
+            document.getElementById('currentPassword').value = '';
+            document.getElementById('newPassword').value = '';
+            document.getElementById('confirmPassword').value = '';
+            savedModal?.show();
+        } catch (error) {
+            alert(error.message || 'Metode pembayaran gagal disimpan.');
+        } finally {
+            saveButton.disabled = false;
+        }
     });
 });

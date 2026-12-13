@@ -10,6 +10,7 @@ class EnsureAdmin
     public function handle(Request $request, Closure $next)
     {
         if ($request->user()?->role !== 'admin') {
+            if (!$request->expectsJson()) return redirect()->route('login')->withErrors(['login' => 'Akses ditolak.']);
             return response()->json([
                 'success' => false,
                 'error' => ['code' => 'FORBIDDEN', 'message' => 'Akses ditolak.', 'details' => []],

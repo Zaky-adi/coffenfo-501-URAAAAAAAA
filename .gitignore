@@ -22,3 +22,11 @@ DATABASE.md
 log.md
 PRD.md
 api_task.md
+/.postman
+/postman
+/storage/logs/*.log
+/storage/framework/sessions/*
+/storage/framework/views/*.php
+/storage/framework/cache/data/*
+!/storage/**/.gitignore
+/public/uploads

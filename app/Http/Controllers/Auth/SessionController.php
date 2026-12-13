@@ -8,11 +8,44 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\PersonalAccessToken;
 
 class SessionController extends Controller
 {
+    public function sessions(Request $request): JsonResponse
+    {
+        $sessions = DB::table('refresh_tokens')->where('user_id', $request->user()->id)->whereNull('revoked_at')->where('expires_at', '>', now())->select('family_id', 'client_platform', 'device_id', 'device_name', 'app_version', DB::raw('MAX(last_used_at) AS last_used_at'), DB::raw('MAX(expires_at) AS expires_at'))->groupBy('family_id', 'client_platform', 'device_id', 'device_name', 'app_version')->orderByDesc('last_used_at')->get();
+        return response()->json(['success' => true, 'data' => $sessions, 'request_id' => (string) Str::uuid()]);
+    }
+
+    public function revokeSession(Request $request, string $sessionId): JsonResponse
+    {
+        if (!Str::isUuid($sessionId)) return $this->errorResponse('VALIDATION_ERROR', 'ID sesi tidak valid.', 422, (string) Str::uuid());
+        $family = DB::table('refresh_tokens')->where('user_id', $request->user()->id)->where('family_id', $sessionId)->whereNull('revoked_at')->first();
+        if (!$family) return $this->errorResponse('NOT_FOUND', 'Sesi tidak ditemukan.', 404, (string) Str::uuid());
+        DB::transaction(function () use ($request, $sessionId, $family): void {
+            DB::table('refresh_tokens')->where('user_id', $request->user()->id)->where('family_id', $sessionId)->whereNull('revoked_at')->update(['revoked_at' => now()]);
+            $request->user()->tokens()->where('name', 'auth:'.$sessionId)->delete();
+            if ($family->device_id) DB::table('user_devices')->where('user_id', $request->user()->id)->where('device_id', $family->device_id)->update(['push_token' => null, 'push_enabled' => false, 'updated_at' => now()]);
+        });
+        return $this->successResponse('Sesi berhasil dikeluarkan.');
+    }
+
+    public function changeInitialPassword(Request $request): JsonResponse
+    {
+        $data = $request->validate(['password' => ['required', 'string', 'min:10', 'max:128', 'confirmed']]);
+        $user = $request->user();
+        if (!$user->must_change_password) return $this->errorResponse('NOT_REQUIRED', 'Akun tidak memerlukan penggantian kata sandi awal.', 409, (string) Str::uuid());
+        DB::transaction(function () use ($request, $user, $data): void {
+            $user->forceFill(['password' => Hash::make($data['password']), 'must_change_password' => false, 'password_changed_at' => now()])->save();
+            DB::table('audit_logs')->insert(['actor_user_id' => $user->id, 'actor_role' => $user->role, 'action' => 'auth.initial_password_changed', 'entity_type' => 'user', 'entity_id' => $user->public_id, 'ip_address' => $request->ip(), 'user_agent' => substr((string) $request->userAgent(), 0, 255), 'metadata' => json_encode([], JSON_THROW_ON_ERROR), 'created_at' => now()]);
+        });
+        return $this->successResponse('Kata sandi awal berhasil diubah.');
+    }
+
     public function refresh(RefreshTokenRequest $request): JsonResponse
     {
         $requestId = (string) Str::uuid();
@@ -168,6 +201,12 @@ class SessionController extends Controller
                 $accessToken->delete();
             }
         });
+
+        if ($request->hasSession()) {
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
 
         $response = $this->successResponse('Sesi berhasil dikeluarkan.');
         return $response->withCookie(cookie()->forget('refresh_token', '/api/v1/auth'));

@@ -15,24 +15,6 @@
         ['label' => 'Fasilitas',     'name' => 'facility', 'type' => 'fac',  'input' => 'checkbox', 'options' => ['WiFi', 'Outdoor', 'Stopkontak', 'Indoor AC']],
         ['label' => 'Rating',        'name' => 'rating',   'type' => 'rate', 'input' => 'radio',    'options' => ['3.0', '3.5', '4.0', '4.5']],
     ];
-
-    // ----- Data contoh cafe. Nanti diganti data dari database. -----
-    $c = fn ($name, $slug, $rating, $reviews, $address, $tags, $price, $dist, $close, $bg, $beans, $roast, $self, $fac)
-        => compact('name', 'slug', 'rating', 'reviews', 'address', 'tags', 'price', 'dist', 'close', 'bg', 'beans', 'roast', 'self', 'fac') + ['feats' => ['i-bean', 'i-cup', 'ex-plug']];
-
-    $nearby = [
-        $c('Grind Now Coffee Bar',        'grind-now', '4.9', '1,200+', 'Perumahan Marina Blok 52 No. 5, Batam Center, Batam',     ['Single Origin & Blend', 'Medium Roast'], '$$',  '0.8', '20.00', '#6b4a35', ['Single Origin', 'Blend'], 'Medium', false, ['WiFi', 'Stopkontak', 'Indoor AC']),
-        $c('Houda Coffee',                'houda',     '4.8', '770+',   'Ruko Kawasan Botanic Tower No. 3, Botani, Batam Kota',   ['Single Origin', 'Self-Brewing'],         '$$$', '1.2', '22.00', '#7d5a42', ['Single Origin'],         'Medium', true,  ['WiFi', 'Stopkontak', 'Indoor AC']),
-        $c('Rubeka Rumah Panen & Kopi',   'rubeka',    '4.8', '330+',   'Taman Raya, Batam Center, Batam',                        ['Single Origin', 'Medium Roast'],         '$$',  '2.6', '22.00', '#8a6a55', ['Single Origin'],         'Medium', false, ['WiFi', 'Outdoor']),
-    ];
-    $popular = [
-        $c('Meilleur Cafe & Patisserie',  'meilleur',   '4.7', '420+', 'Batam Center, Batam',                                 ['Ethiopia Sidamo', 'Light Roast', 'Coffee & Artisanal French Pastry (Croissant, Tart, Cakes)'], '$$',  '1.5', '22.00', '#9a7b62', ['Single Origin'],         'Light',  false, ['WiFi', 'Indoor AC']),
-        $c('Sharlotte Cafe',              'sharlotte',  '4.6', '170+', 'Batam Center, Batam',                                 ['Java Preanger', 'Medium Roast', 'Specialty Coffee & Fresh Bakery / Dessert'],                  '$$$', '1.7', '21.00', '#a3845f', ['Single Origin'],         'Medium', false, ['WiFi', 'Stopkontak', 'Indoor AC']),
-        $c('Lintas Coffee & Space',       'lintas',     '4.7', '550+', 'Batam Center, Batam',                                 ['Aceh Gayo Wine', 'Light Roast', 'Specialty Coffee & Manual Brew Focus'],                       '$$',  '3.0', '24.00', '#6b4a35', ['Single Origin'],         'Light',  true,  ['WiFi', 'Stopkontak', 'Outdoor']),
-        $c('Chemistree Coffee & Eatery',  'chemistree', '4.6', '380+', 'Batam Center, Batam',                                 ['Toraja Sapan', 'Medium Roast', 'House Espresso Blend & Aesthetic Indoor Setting'],             '$$$', '2.2', '22.00', '#7d5a42', ['Single Origin', 'Blend'], 'Medium', false, ['WiFi', 'Indoor AC']),
-        $c('Mula Patisserie',             'mula',       '4.7', '580+', 'Nuvo Greenland, Tiban Teling, Batam Center',          ['Ethiopia Yirgacheffe', 'Light Roast', 'Artisanal French Croque, Cakes, & Specialty Coffee'],   '$$$', '1.7', '21.00', '#8a6a55', ['Single Origin'],         'Light',  false, ['WiFi', 'Indoor AC']),
-        $c('La Vie Patisserie & Cafe',    'la-vie',     '4.6', '310+', 'Ruko Victoria 2, Tiban Teling, Batam Center',         ['Java Preanger', 'Medium Roast', 'French Chocolate, Macarons, & Specialty Coffee'],            '$$',  '1.4', '22.00', '#9a7b62', ['Single Origin'],         'Medium', false, ['Outdoor', 'WiFi']),
-    ];
 @endphp
 
 {{-- Ikon khusus halaman ini --}}
@@ -68,6 +50,7 @@
     .ex-chip.fac input:checked + span i{background:#3b2620;border-color:#3b2620}
     .ex-chip.fac input:checked + span i::after{content:"";position:absolute;left:3.5px;top:1px;width:3px;height:6px;border:solid #fff;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
     .ex-chip.rate span{padding:6px 14px}
+    .ex-chip.rate .icon{color:#3b2620!important;width:13px;height:13px}
     /* saklar self-brewing */
     .ex-switch{display:inline-flex;align-items:center;gap:10px;font-size:10px;cursor:pointer}
     .ex-switch input{position:absolute;opacity:0}
@@ -109,7 +92,7 @@
     .ex-tags{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
     .ex-tags span{padding:3px 8px;border-radius:5px;background:#f7ece0;color:#8a5a22;font-size:8.5px;font-weight:600;line-height:1.4}
     .ex-foot{display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:10px;border-top:1px solid #eae2d3;font-size:10px;color:#8a7f74}
-    .ex-foot b{color:#3b2620}
+    .ex-foot b{display:inline-flex;width:13.6px;height:13.6px;align-items:center;justify-content:center;overflow:visible;color:#3b2620;font-size:13.6px;line-height:13.6px;white-space:nowrap}
     .ex-feat{display:flex;gap:6px}
     .ex-feat i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#fbeedd;color:#cd7f3a;font-size:11px}
 
@@ -131,7 +114,7 @@
                         @foreach ($g['options'] as $opt)
                             <label class="ex-chip {{ $g['type'] }}">
                                 <input type="{{ $g['input'] }}" name="{{ $g['name'] }}{{ $g['input'] === 'checkbox' ? '[]' : '' }}" value="{{ $opt }}">
-                                <span>@if ($g['type'] === 'fac')<i></i>@endif{{ $g['type'] === 'rate' ? '★ '.$opt.'+' : $opt }}</span>
+                                <span>@if ($g['type'] === 'fac')<i></i>{{ $opt }}@elseif ($g['type'] === 'rate')<svg class="icon" style="display:inline-block;vertical-align:-1px;margin-right:3px;color:#e8a317;width:12px;height:12px;"><use href="#i-star"/></svg>{{ $opt }}+@else{{ $opt }}@endif</span>
                             </label>
                         @endforeach
                     </div>
@@ -170,7 +153,9 @@
 <script id="explore-js">
     (function () {
         const form  = document.getElementById('ex-form');
-        const cards = [...document.querySelectorAll('.ex-card')];
+        let cards = [...document.querySelectorAll('.ex-card')];
+        let locationCafeSlugs = null;
+        let catalogRequest = 0;
         const q     = (new URLSearchParams(location.search).get('q') || '').trim().toLowerCase();
         const picked = name => [...form.querySelectorAll(`input[name="${name}"]:checked`)].map(i => i.value);
         const list   = v => (v || '').split('|');
@@ -188,6 +173,7 @@
                     (!fac.length   || fac.every(f => list(d.fac).includes(f))) &&
                     (!rating || Number(d.rating) >= rating) &&
                     (!self || d.self === '1') &&
+                    (!locationCafeSlugs || locationCafeSlugs.has(c.querySelector('.ex-hit')?.getAttribute('href')?.split('/').pop())) &&
                     (!q || d.text.includes(q))
                 );
             });
@@ -197,6 +183,57 @@
                 const out = sec.querySelector('[data-count]'); if (out) out.textContent = n;
             });
         }
+        async function loadCafes(areaId = null) {
+            const requestId = ++catalogRequest;
+            try {
+                const query = new URLSearchParams({ sort: 'rating' });
+                if (areaId !== null) query.set('area_id', areaId);
+                const response = await fetch(`/api/v1/cafes?${query}`, { headers: { Accept: 'application/json' } });
+                if (!response.ok) return;
+                const payload = await response.json();
+                if (requestId !== catalogRequest || !payload.success || !Array.isArray(payload.data)) return;
+                const cafes = new Map(payload.data.map(cafe => [cafe.slug, cafe]));
+                locationCafeSlugs = areaId === null ? null : new Set(cafes.keys());
+                cards.forEach(card => {
+                    const link = card.querySelector('.ex-hit');
+                    const slug = link?.getAttribute('href')?.split('/').pop();
+                    const cafe = cafes.get(slug);
+                    if (!cafe) return;
+                    const price = '$'.repeat(Math.max(1, Math.min(4, Number(cafe.price_range) || 2)));
+                    const rating = Number(cafe.avg_rating || 0).toFixed(1);
+                    card.querySelector('h3').textContent = cafe.name;
+                    card.querySelector('.ex-rate').lastChild.textContent = `(${cafe.review_count} Review)`;
+                    card.querySelector('.ex-rate').childNodes[1].textContent = rating + ' ';
+                    card.querySelector('.ex-addr').lastChild.textContent = cafe.address || '';
+                    card.querySelector('.ex-foot b').textContent = price;
+                    card.dataset.price = price;
+                    card.dataset.rating = rating;
+                    card.dataset.text = `${cafe.name} ${cafe.address || ''} ${cafe.tagline || ''}`.toLowerCase();
+                    if (cafe.cover_photo) {
+                        const image = card.querySelector('.ex-thumb img') || document.createElement('img');
+                        image.src = cafe.cover_photo;
+                        image.alt = cafe.name;
+                        card.querySelector('.ex-thumb').prepend(image);
+                    }
+                    link.setAttribute('aria-label', `Lihat ${cafe.name}`);
+                });
+                apply();
+            } catch (_) {
+                // Gunakan hasil render server jika API sedang tidak tersedia.
+            }
+        }
+        async function loadLocationCatalog(name = 'Batam Center') {
+            try {
+                const response = await fetch('/api/v1/master/areas', { headers: { Accept: 'application/json' } });
+                if (!response.ok) return;
+                const payload = await response.json();
+                const area = payload.data?.find(item => item.name.toLowerCase() === name.toLowerCase());
+                if (area) await loadCafes(area.id);
+            } catch (_) {
+                // Kafe hasil render awal tetap terlihat jika data area tidak tersedia.
+            }
+        }
+        document.addEventListener('coffenfo:location-change', event => loadLocationCatalog(event.detail.name));
         form.addEventListener('change', apply);
         form.addEventListener('reset', () => setTimeout(apply));
 
@@ -210,6 +247,7 @@
         document.querySelectorAll('.ex-bm').forEach(b => b.addEventListener('click', () => b.classList.toggle('on')));
 
         apply();   // juga menerapkan pencarian dari kolom cari di atas (?q=...)
+        loadLocationCatalog();
     })();
 </script>
 @endsection

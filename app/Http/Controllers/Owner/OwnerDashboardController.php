@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Owner;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class OwnerDashboardController extends Controller
@@ -649,6 +651,16 @@ class OwnerDashboardController extends Controller
 
     public function pengaturan(): View
     {
+        $cafe = DB::table('cafes')
+            ->where('owner_id', Auth::id())
+            ->whereNull('deleted_at')
+            ->orderByDesc('id')
+            ->first(['id', 'public_id']);
+        $paymentMethods = $cafe
+            ? DB::table('cafe_payment_methods')->where('cafe_id', $cafe->id)->get()->keyBy('method')
+            : collect();
+        $qris = $paymentMethods->get('qris');
+
         $ownerProfile = [
             'initials' => 'RM',
             'name' => 'Reza Mahendra',
@@ -659,10 +671,10 @@ class OwnerDashboardController extends Controller
         ];
 
         $paymentSettings = [
-            'qris' => true,
-            'cash' => true,
-            'debit' => true,
-            'qris_merchant' => 'Grind Now Coffe Bar',
+            'qris' => (bool) ($qris->is_enabled ?? false),
+            'cash' => (bool) ($paymentMethods->get('cash')->is_enabled ?? false),
+            'debit' => (bool) ($paymentMethods->get('debit_card')->is_enabled ?? false),
+            'qris_merchant' => $qris->qris_merchant_name ?? '',
         ];
 
         $orderSettings = [
@@ -681,6 +693,7 @@ class OwnerDashboardController extends Controller
         return view('owner.dashboard.pengaturan', [
             'timestamp' => 'Minggu, 25 Okt 2026 · 14:35 WIB',
             'ownerProfile' => $ownerProfile,
+            'cafePublicId' => $cafe->public_id ?? null,
             'paymentSettings' => $paymentSettings,
             'orderSettings' => $orderSettings,
             'notificationSettings' => $notificationSettings,

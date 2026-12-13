@@ -9,6 +9,7 @@ use App\Http\Requests\VerifyEmailRequest;
 use App\Models\User;
 use App\Notifications\PasswordChangedNotification;
 use App\Notifications\PasswordResetLinkNotification;
+use App\Notifications\RegisterVerificationNotification;
 use App\Services\Auth\EmailVerificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -72,6 +73,19 @@ class AccountRecoveryController extends Controller
         }
 
         return $this->successResponse('Email berhasil diverifikasi.');
+    }
+
+    public function verifyEmailLink(Request $request, EmailVerificationService $verification): \Illuminate\Http\Response
+    {
+        $token = $request->query('token');
+        $verified = is_string($token) && strlen($token) >= 32 && strlen($token) <= 100
+            ? $verification->verify($token)
+            : false;
+
+        return response()
+            ->view('auth.verify-email-result', compact('verified'))
+            ->header('Referrer-Policy', 'no-referrer')
+            ->header('Cache-Control', 'no-store');
     }
 
     public function forgotPassword(ForgotPasswordRequest $request): JsonResponse

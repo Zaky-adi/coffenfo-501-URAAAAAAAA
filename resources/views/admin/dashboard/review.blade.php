@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Review Cafe')
+@section('title', 'Moderasi Review')
 
 @section('content')
 <div class="admin-shell">
@@ -21,9 +21,9 @@
                 </button>
 
                 <div>
-                    <h3 class="fw-bold mb-1">Kelola Cafe</h3>
+                    <h3 class="fw-bold mb-1">Moderasi Review</h3>
                     <p class="text-muted small mb-0">
-                        Kelola data cafe mitra, verifikasi, dan status tampil di Coffenfo
+                        Tinjau dan proses review yang masuk dari pengguna
                     </p>
                 </div>
             </div>
@@ -54,35 +54,18 @@
             {{-- STATISTICS --}}
             <div class="row g-3 g-xl-4 mb-4">
 
-                {{-- TOTAL CAFE --}}
+                {{-- SEMUA REVIEW --}}
                 <div class="col-12 col-md-4">
                     <div class="cafe-stat-card">
                         <div class="cafe-stat-icon orange">
-                            <i class="bi bi-shop"></i>
+                            <i class="bi bi-chat-left-text"></i>
                         </div>
 
                         <div>
-                            <small>Total Cafe</small>
-                            <h2>48</h2>
+                            <small>Semua Review</small>
+                            <h2 id="reviewStatTotal">-</h2>
                             <span class="stat-note success">
-                                +3 cafe bulan ini
-                            </span>
-                        </div>
-                    </div>
-                </div>
-
-                {{-- CAFE AKTIF --}}
-                <div class="col-12 col-md-4">
-                    <div class="cafe-stat-card">
-                        <div class="cafe-stat-icon green">
-                            <i class="bi bi-check-lg"></i>
-                        </div>
-
-                        <div>
-                            <small>Cafe Aktif</small>
-                            <h2>41</h2>
-                            <span class="stat-note success">
-                                85% dari total cafe
+                                Seluruh review yang masuk
                             </span>
                         </div>
                     </div>
@@ -91,13 +74,30 @@
                 {{-- MENUNGGU --}}
                 <div class="col-12 col-md-4">
                     <div class="cafe-stat-card">
+                        <div class="cafe-stat-icon green">
+                            <i class="bi bi-hourglass-split"></i>
+                        </div>
+
+                        <div>
+                            <small>Menunggu Moderasi</small>
+                            <h2 id="reviewStatPending">-</h2>
+                            <span class="stat-note success">
+                                Review yang perlu ditinjau
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- LAPORAN --}}
+                <div class="col-12 col-md-4">
+                    <div class="cafe-stat-card">
                         <div class="cafe-stat-icon yellow">
                             <i class="bi bi-exclamation-triangle"></i>
                         </div>
 
                         <div>
-                            <small>Menunggu Verifikasi</small>
-                            <h2>4</h2>
+                            <small>Laporan Terbuka</small>
+                            <h2 id="reviewStatReports">-</h2>
                             <span class="stat-note warning">
                                 Perlu ditinjau
                             </span>
@@ -115,27 +115,35 @@
                     <i class="bi bi-search"></i>
 
                     <input type="text"
-                           id="cafeSearch"
-                           placeholder="Cari nama cafe atau pemilik..."
+                           id="reviewSearch"
+                           placeholder="Cari pengguna, cafe, atau isi review..."
                            class="form-control">
                 </div>
 
                 {{-- STATUS FILTER --}}
                 <div class="cafe-status-filters">
-                    <button class="filter-pill active" data-status="all">
-                        Semua <span>48</span>
+                    <button type="button" class="filter-pill active" data-status="">
+                        Semua <span></span>
                     </button>
 
-                    <button class="filter-pill" data-status="aktif">
-                        Aktif <span>41</span>
+                    <button type="button" class="filter-pill" data-status="pending">
+                        Menunggu <span></span>
                     </button>
 
-                    <button class="filter-pill" data-status="menunggu">
-                        Menunggu <span>4</span>
+                    <button type="button" class="filter-pill" data-status="reported">
+                        Dilaporkan <span></span>
                     </button>
 
-                    <button class="filter-pill" data-status="nonaktif">
-                        Nonaktif <span>3</span>
+                    <button type="button" class="filter-pill" data-status="approved">
+                        Disetujui <span></span>
+                    </button>
+
+                    <button type="button" class="filter-pill" data-status="rejected">
+                        Ditolak <span></span>
+                    </button>
+
+                    <button type="button" class="filter-pill" data-status="hidden">
+                        Disembunyikan <span></span>
                     </button>
                 </div>
 
@@ -145,47 +153,22 @@
                             type="button"
                             data-bs-toggle="dropdown">
                         <i class="bi bi-shop me-1"></i>
-                        <span id="selectedArea">Semua Area</span>
+                        <span id="selectedArea">Semua Cafe</span>
                     </button>
 
-                    <ul class="dropdown-menu">
+                    <ul class="dropdown-menu" id="reviewCafeOptions">
                         <li>
-                            <a class="dropdown-item area-option" href="#" data-area="all">
-                                Semua Area
-                            </a>
-                        </li>
-                        <li>
-                            <a class="dropdown-item area-option" href="#" data-area="Batam Kota">
-                                Batam Kota
-                            </a>
-                        </li>
-                        <li>
-                            <a class="dropdown-item area-option" href="#" data-area="Nagoya">
-                                Nagoya
-                            </a>
-                        </li>
-                        <li>
-                            <a class="dropdown-item area-option" href="#" data-area="Sekupang">
-                                Sekupang
-                            </a>
-                        </li>
-                        <li>
-                            <a class="dropdown-item area-option" href="#" data-area="Lubuk Baja">
-                                Lubuk Baja
-                            </a>
-                        </li>
-                        <li>
-                            <a class="dropdown-item area-option" href="#" data-area="Batu Aji">
-                                Batu Aji
+                            <a class="dropdown-item area-option" href="#" data-cafe-id="">
+                                Semua Cafe
                             </a>
                         </li>
                     </ul>
                 </div>
 
                 {{-- ADD CAFE --}}
-                <button class="btn btn-add-cafe" type="button">
-                    <i class="bi bi-plus-lg"></i>
-                    Tambah Cafe
+                <button class="btn btn-add-cafe" type="button" id="reloadReviews">
+                    <i class="bi bi-arrow-clockwise"></i>
+                    Muat Ulang
                 </button>
 
             </div>
@@ -199,198 +182,28 @@
                         <thead>
                             <tr>
                                 <th class="checkbox-column"></th>
+                                <th>Nama Pengguna</th>
                                 <th>Nama Cafe</th>
-                                <th>Pemilik</th>
-                                <th>Area</th>
-                                <th>Rating</th>
-                                <th>Menu</th>
+                                <th>Isi Review</th>
+                                <th>Alasan Laporan</th>
                                 <th>Status</th>
                                 <th>Aksi</th>
                             </tr>
                         </thead>
 
-                        <tbody id="cafeTableBody">
-
-                            @php
-                                $cafes = [
-                                    [
-                                        'name' => 'Grind Now Coffee Bar',
-                                        'owner' => 'Reza Mahendra',
-                                        'area' => 'Batam Kota',
-                                        'rating' => '4.9 (128)',
-                                        'menu' => 24,
-                                        'status' => 'aktif',
-                                        'color' => '#38251d',
-                                    ],
-                                    [
-                                        'name' => 'Temu Kopi',
-                                        'owner' => 'Intan Permata',
-                                        'area' => 'Batam Kota',
-                                        'rating' => '4.8 (96)',
-                                        'menu' => 18,
-                                        'status' => 'aktif',
-                                        'color' => '#cbb38a',
-                                    ],
-                                    [
-                                        'name' => 'Senja Coffee House',
-                                        'owner' => 'Dimas Aditya',
-                                        'area' => 'Sekupang',
-                                        'rating' => '4.8 (74)',
-                                        'menu' => 21,
-                                        'status' => 'aktif',
-                                        'color' => '#a6b88c',
-                                    ],
-                                    [
-                                        'name' => 'Ruang Seduh',
-                                        'owner' => 'Lestari Putri',
-                                        'area' => 'Lubuk Baja',
-                                        'rating' => '4.7 (58)',
-                                        'menu' => 16,
-                                        'status' => 'aktif',
-                                        'color' => '#bf8658',
-                                    ],
-                                    [
-                                        'name' => 'Anchor Cafe & Roastery',
-                                        'owner' => 'Hendra Wijaya',
-                                        'area' => 'Nagoya',
-                                        'rating' => '4.6 (41)',
-                                        'menu' => 19,
-                                        'status' => 'menunggu',
-                                        'color' => '#60717b',
-                                    ],
-                                    [
-                                        'name' => 'Hoods Coffee',
-                                        'owner' => 'Alvin Pratama',
-                                        'area' => 'Batu Aji',
-                                        'rating' => '4.5 (33)',
-                                        'menu' => 14,
-                                        'status' => 'aktif',
-                                        'color' => '#80604d',
-                                    ],
-                                    [
-                                        'name' => 'Cangkir Lama',
-                                        'owner' => 'Sari Wulandari',
-                                        'area' => 'Batam Kota',
-                                        'rating' => '4.4 (27)',
-                                        'menu' => 12,
-                                        'status' => 'nonaktif',
-                                        'color' => '#9b9185',
-                                    ],
-                                    [
-                                        'name' => 'Pippo Coffe Roasters',
-                                        'owner' => 'Michael Tan',
-                                        'area' => 'Nagoya',
-                                        'rating' => 'Belum ada',
-                                        'menu' => 9,
-                                        'status' => 'menunggu',
-                                        'color' => '#92566d',
-                                    ],
-                                ];
-                            @endphp
-
-                            @foreach ($cafes as $cafe)
-                                <tr data-status="{{ $cafe['status'] }}"
-                                    data-area="{{ $cafe['area'] }}"
-                                    data-search="{{ strtolower($cafe['name'].' '.$cafe['owner']) }}">
-
-                                    {{-- CHECKBOX --}}
-                                    <td class="text-center">
-                                        <input type="checkbox"
-                                               class="cafe-checkbox">
-                                    </td>
-
-                                    {{-- CAFE NAME --}}
-                                    <td>
-                                        <div class="cafe-name-cell">
-                                            <div class="cafe-logo"
-                                                 style="background: {{ $cafe['color'] }}">
-                                                <i class="bi bi-shop"></i>
-                                            </div>
-
-                                            <div>
-                                                <strong>{{ $cafe['name'] }}</strong>
-                                                <small>{{ $cafe['area'] }}, Batam</small>
-                                            </div>
-                                        </div>
-                                    </td>
-
-                                    {{-- OWNER --}}
-                                    <td>{{ $cafe['owner'] }}</td>
-
-                                    {{-- AREA --}}
-                                    <td>{{ $cafe['area'] }}</td>
-
-                                    {{-- RATING --}}
-                                    <td class="cafe-rating">
-                                        <i class="bi bi-star"></i>
-                                        {{ $cafe['rating'] }}
-                                    </td>
-
-                                    {{-- MENU --}}
-                                    <td>{{ $cafe['menu'] }}</td>
-
-                                    {{-- STATUS --}}
-                                    <td>
-                                        @if ($cafe['status'] === 'aktif')
-                                            <span class="cafe-status status-active">
-                                                <span></span> Aktif
-                                            </span>
-                                        @elseif ($cafe['status'] === 'menunggu')
-                                            <span class="cafe-status status-pending">
-                                                <span></span> Menunggu verifikasi
-                                            </span>
-                                        @else
-                                            <span class="cafe-status status-inactive">
-                                                <span></span> Nonaktif
-                                            </span>
-                                        @endif
-                                    </td>
-
-                                    {{-- ACTIONS --}}
-                                    <td>
-                                        <div class="cafe-actions">
-                                            <button class="cafe-action edit"
-                                                    title="Edit Cafe">
-                                                <i class="bi bi-pencil"></i>
-                                            </button>
-
-                                            <button class="cafe-action view"
-                                                    title="Lihat Cafe">
-                                                <i class="bi bi-eye"></i>
-                                            </button>
-
-                                            <button class="cafe-action delete"
-                                                    title="Hapus Cafe">
-                                                <i class="bi bi-trash"></i>
-                                            </button>
-                                        </div>
-                                    </td>
-
-                                </tr>
-                            @endforeach
-
+                        <tbody id="reviewTableBody">
+                            <tr><td colspan="7" class="text-center py-4">Memuat review...</td></tr>
                         </tbody>
                     </table>
                 </div>
 
                 {{-- TABLE FOOTER --}}
                 <div class="cafe-table-footer">
-                    <small id="cafeTableInfo">
-                        Menampilkan 1-8 dari 48 entri
+                    <small id="reviewTableInfo">
+                        Memuat review...
                     </small>
 
-                    <div class="pagination-buttons">
-                        <button class="page-btn" disabled>
-                            <i class="bi bi-chevron-left"></i>
-                        </button>
-
-                        <button class="page-btn active">1</button>
-                        <button class="page-btn">2</button>
-                        <button class="page-btn">3</button>
-
-                        <button class="page-btn">
-                            <i class="bi bi-chevron-right"></i>
-                        </button>
+                    <div class="pagination-buttons" id="reviewPagination">
                     </div>
                 </div>
 
@@ -399,4 +212,165 @@
         </div>
     </main>
 </div>
+<script id="admin-review-api">
+    (function () {
+        const $ = id => document.getElementById(id);
+        const API = '/api/v1/admin';
+        const TOKEN = @json(csrf_token());
+        const PAGE_SIZE = 20;
+        const state = { status: '', cafeId: '', query: '', page: 1 };
+        const statusLabels = { pending: 'Menunggu moderasi', reported: 'Dilaporkan', approved: 'Disetujui', rejected: 'Ditolak', hidden: 'Disembunyikan' };
+        const colors = ['#38251d', '#cbb38a', '#a6b88c', '#bf8658', '#60717b', '#80604d'];
+        let searchTimer;
+
+        const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+        async function request(url, method = 'GET', body) {
+            const headers = { Accept: 'application/json', 'X-CSRF-TOKEN': TOKEN };
+            if (body !== undefined) headers['Content-Type'] = 'application/json';
+            const response = await fetch(url, { method, credentials: 'same-origin', headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+            let result = {};
+            try { result = await response.json(); } catch (_) {}
+            if (!response.ok || result.success === false) throw new Error(result.error?.message || 'Permintaan gagal. Coba lagi.');
+            return result;
+        }
+        function toast(message) {
+            let box = $('reviewToast');
+            if (!box) { box = document.createElement('div'); box.id = 'reviewToast'; box.className = 'alert alert-warning position-fixed bottom-0 end-0 m-4 shadow'; document.body.append(box); }
+            box.textContent = message; box.hidden = false;
+            clearTimeout(toast.timer); toast.timer = setTimeout(() => box.hidden = true, 3500);
+        }
+        function statusClass(status) {
+            return status === 'approved' ? 'status-active' : status === 'pending' ? 'status-pending' : 'status-inactive';
+        }
+        function reasons(review) {
+            const count = Number(review.open_reports_count || 0);
+            if (!count) return '-';
+            const labels = { spam: 'Spam', offensive: 'Menyerang', irrelevant: 'Tidak relevan', inappropriate: 'Tidak pantas', other: 'Lainnya' };
+            const list = [...new Set(review.report_reasons || [])].map(item => labels[item] || item);
+            return count + ' laporan' + (list.length ? ' ' + String.fromCharCode(183) + ' ' + list.join(', ') : '');
+        }
+        function actions(review) {
+            const id = esc(review.public_id);
+            if (review.status === 'pending' || review.status === 'reported') return `<button class="cafe-action edit" type="button" data-action="approve" data-id="${id}" title="Setujui"><i class="bi bi-check-lg"></i></button><button class="cafe-action delete" type="button" data-action="reject" data-id="${id}" title="Tolak"><i class="bi bi-x-lg"></i></button>`;
+            if (review.status === 'approved') return `<button class="cafe-action view" type="button" data-action="hide" data-id="${id}" title="Sembunyikan"><i class="bi bi-eye-slash"></i></button>`;
+            if (review.status === 'hidden') return `<button class="cafe-action edit" type="button" data-action="unhide" data-id="${id}" title="Tampilkan kembali"><i class="bi bi-eye"></i></button>`;
+            return '<span class="text-muted">-</span>';
+        }
+        function renderRows(reviews) {
+            const rows = $('reviewTableBody');
+            if (!reviews.length) { rows.innerHTML = '<tr><td colspan="7" class="text-center py-4">Tidak ada review untuk filter ini.</td></tr>'; return; }
+            rows.innerHTML = reviews.map((review, index) => {
+                const name = review.user?.name || 'Pengguna';
+                const initials = name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0].toUpperCase()).join('') || 'U';
+                const color = colors[index % colors.length];
+                const comment = review.comment || '(Tanpa komentar)';
+                const shortComment = esc(comment.length > 220 ? comment.slice(0, 217) + '...' : comment);
+                return `<tr>
+                    <td class="text-center"><input type="checkbox" class="cafe-checkbox" data-feature="${esc(review.public_id)}" ${review.is_featured ? 'checked' : ''} aria-label="Tandai review pilihan"></td>
+                    <td><div class="cafe-name-cell"><div class="cafe-logo" style="background:${color}">${esc(initials)}</div><div><strong>${esc(name)}</strong><small>${esc(review.user?.email || '')}</small></div></div></td>
+                    <td>${esc(review.cafe?.name || 'Cafe')}</td>
+                    <td class="cafe-rating"><div>${shortComment}</div><small>${String.fromCharCode(9733).repeat(Number(review.rating) || 0)}</small></td>
+                    <td>${esc(reasons(review))}</td>
+                    <td><span class="cafe-status ${statusClass(review.status)}"><span></span>${esc(statusLabels[review.status] || review.status)}</span></td>
+                    <td><div class="cafe-actions">${actions(review)}</div></td>
+                </tr>`;
+            }).join('');
+        }
+        function renderPagination(meta) {
+            const total = Number(meta.total || 0), page = Number(meta.page || 1), pages = Number(meta.total_pages || 0);
+            const first = total ? (page - 1) * PAGE_SIZE + 1 : 0;
+            $('reviewTableInfo').textContent = `Menampilkan ${first}-${Math.min(page * PAGE_SIZE, total)} dari ${total} review`;
+            const box = $('reviewPagination'); box.replaceChildren();
+            const add = (label, nextPage, disabled, active = false) => {
+                const button = document.createElement('button'); button.type = 'button'; button.className = `page-btn${active ? ' active' : ''}`;
+                button.disabled = disabled; button.textContent = label;
+                button.addEventListener('click', () => { state.page = nextPage; loadReviews(); }); box.append(button);
+            };
+            add('<', page - 1, page <= 1);
+            if (pages > 1) add(String(page), page, true, true);
+            add('>', page + 1, page >= pages);
+        }
+        function reviewParams(page = state.page, perPage = PAGE_SIZE) {
+            const params = new URLSearchParams({ page: String(page), per_page: String(perPage) });
+            if (state.status) params.set('status', state.status);
+            if (state.cafeId) params.set('cafe_id', state.cafeId);
+            if (state.query) params.set('q', state.query);
+            return params;
+        }
+        async function loadReviews() {
+            $('reviewTableBody').innerHTML = '<tr><td colspan="7" class="text-center py-4">Memuat review...</td></tr>';
+            try {
+                const result = await request(`${API}/reviews?${reviewParams()}`);
+                renderRows(result.data || []); renderPagination(result.meta || {});
+            } catch (error) {
+                $('reviewTableBody').innerHTML = `<tr><td colspan="7" class="text-center py-4 text-danger">${esc(error.message)}</td></tr>`;
+                $('reviewTableInfo').textContent = 'Review gagal dimuat'; $('reviewPagination').replaceChildren();
+            }
+        }
+        async function loadCounts() {
+            const statuses = ['', 'pending', 'reported', 'approved', 'rejected', 'hidden'];
+            const counts = await Promise.all(statuses.map(async status => {
+                const params = new URLSearchParams({ per_page: '1' }); if (status) params.set('status', status);
+                const result = await request(`${API}/reviews?${params}`); return Number(result.meta?.total || 0);
+            }));
+            document.querySelectorAll('.filter-pill[data-status]').forEach((button, index) => { button.querySelector('span').textContent = counts[index]; });
+            $('reviewStatTotal').textContent = counts[0]; $('reviewStatPending').textContent = counts[1];
+        }
+        async function loadSummary() {
+            const result = await request(`${API}/dashboard`); $('reviewStatReports').textContent = result.data.open_reports || 0;
+        }
+        async function loadCafes() {
+            const cafes = []; let cursor = '';
+            do {
+                const params = new URLSearchParams(); if (cursor) params.set('cursor', cursor);
+                const query = params.toString();
+                const result = await request(`${API}/cafes${query ? `?${query}` : ''}`);
+                cafes.push(...(result.data.items || [])); cursor = result.data.has_more ? result.data.next_cursor : '';
+            } while (cursor);
+            const menu = $('reviewCafeOptions');
+            menu.querySelectorAll('li:not(:first-child)').forEach(item => item.remove());
+            cafes.forEach(cafe => {
+                const item = document.createElement('li'), link = document.createElement('a');
+                link.className = 'dropdown-item area-option'; link.href = '#'; link.dataset.cafeId = cafe.public_id; link.textContent = cafe.name;
+                item.append(link); menu.append(item);
+            });
+        }
+        async function refresh() { await Promise.all([loadReviews(), loadCounts(), loadSummary(), loadCafes()]); }
+
+        document.querySelectorAll('.filter-pill[data-status]').forEach(button => button.addEventListener('click', () => {
+            document.querySelectorAll('.filter-pill[data-status]').forEach(item => item.classList.toggle('active', item === button));
+            state.status = button.dataset.status; state.page = 1; loadReviews();
+        }));
+        $('reviewSearch').addEventListener('input', event => {
+            clearTimeout(searchTimer); searchTimer = setTimeout(() => { state.query = event.target.value.trim(); state.page = 1; loadReviews(); }, 300);
+        });
+        $('reviewCafeOptions').addEventListener('click', event => {
+            const option = event.target.closest('[data-cafe-id]'); if (!option) return;
+            event.preventDefault(); state.cafeId = option.dataset.cafeId; state.page = 1;
+            $('selectedArea').textContent = option.textContent; loadReviews();
+        });
+        $('reloadReviews').addEventListener('click', () => refresh().catch(error => toast(error.message)));
+        $('reviewTableBody').addEventListener('change', async event => {
+            const checkbox = event.target.closest('[data-feature]'); if (!checkbox) return;
+            checkbox.disabled = true;
+            try { await request(`${API}/reviews/${encodeURIComponent(checkbox.dataset.feature)}/feature`, 'PATCH', { is_featured: checkbox.checked }); }
+            catch (error) { checkbox.checked = !checkbox.checked; toast(error.message); }
+            finally { checkbox.disabled = false; }
+        });
+        $('reviewTableBody').addEventListener('click', async event => {
+            const button = event.target.closest('[data-action]'); if (!button) return;
+            const action = button.dataset.action;
+            const reason = action === 'reject' ? window.prompt('Masukkan alasan penolakan review:') : null;
+            if (action === 'reject' && !reason?.trim()) return;
+            button.disabled = true;
+            try {
+                await request(`${API}/reviews/${encodeURIComponent(button.dataset.id)}/moderate`, 'PATCH', { action, ...(reason ? { reason: reason.trim() } : {}) });
+                toast(action === 'approve' ? 'Review disetujui.' : action === 'reject' ? 'Review ditolak.' : 'Status review diperbarui.');
+                await refresh();
+            } catch (error) { toast(error.message); }
+            finally { button.disabled = false; }
+        });
+        refresh().catch(error => toast(error.message));
+    })();
+</script>
 @endsection

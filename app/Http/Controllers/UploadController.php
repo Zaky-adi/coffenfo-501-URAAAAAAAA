@@ -6,10 +6,32 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class UploadController extends Controller
 {
+    public function directPut(Request $request, string $uploadPublicId): JsonResponse
+    {
+        $upload = DB::table('uploads')->where('public_id', $uploadPublicId)->where('user_id', $request->user()->id)->first();
+        if (!$upload) return $this->error('NOT_FOUND', 'Data upload tidak ditemukan.', 404);
+        if ($upload->status !== 'pending' || now()->greaterThan($upload->expires_at)) return $this->error('UPLOAD_EXPIRED', 'Upload sudah kedaluwarsa atau tidak dapat diubah.', 422);
+
+        $contents = $request->getContent();
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($contents);
+        $size = strlen($contents);
+        if ($size < 1 || $size > 5 * 1024 * 1024 || $size > (int) $upload->declared_size
+            || $mime !== $upload->content_type || @getimagesizefromstring($contents) === false) {
+            return $this->error('INVALID_UPLOAD', 'Isi file tidak cocok dengan tipe atau ukuran yang didaftarkan.', 422);
+        }
+
+        if (!Storage::disk('public')->put($upload->object_key, $contents)) {
+            return $this->error('UPLOAD_STORAGE_FAILED', 'File tidak berhasil disimpan. Coba lagi.', 500);
+        }
+        DB::table('uploads')->where('id', $upload->id)->where('status', 'pending')->update(['size_bytes' => $size]);
+        return $this->success(['upload_id' => $upload->public_id, 'status' => 'uploaded']);
+    }
+
     public function presign(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -102,11 +124,20 @@ class UploadController extends Controller
             return $this->error('UPLOAD_EXPIRED', 'Waktu upload telah kedaluwarsa.', 422);
         }
 
+        $disk = Storage::disk('public');
+        if (!$disk->exists($upload->object_key)) {
+            return $this->error('UPLOAD_FILE_MISSING', 'File belum tersimpan. Unggah ulang sebelum konfirmasi.', 422);
+        }
+        $actualSize = $disk->size($upload->object_key);
+        if ($actualSize < 1 || $actualSize > (int) $upload->declared_size) {
+            return $this->error('INVALID_UPLOAD', 'Ukuran file tersimpan tidak sesuai dengan data upload.', 422);
+        }
+
         $publicUrl = url('/storage/' . $upload->object_key);
         DB::table('uploads')->where('id', $upload->id)->update([
             'status' => 'ready',
             'url' => $publicUrl,
-            'size_bytes' => $upload->declared_size,
+            'size_bytes' => $actualSize,
             'confirmed_at' => now(),
         ]);
 
@@ -115,6 +146,24 @@ class UploadController extends Controller
             'status' => 'ready',
             'url' => $publicUrl,
             'message' => 'Upload berhasil dikonfirmasi dan siap digunakan.',
+        ]);
+    }
+
+    public function publicAvatar(string $objectKey)
+    {
+        $upload = DB::table('uploads')
+            ->where('object_key', $objectKey)
+            ->where('purpose', 'avatar')
+            ->where('status', 'ready')
+            ->first(['object_key', 'content_type']);
+
+        if (!$upload || !Storage::disk('public')->exists($upload->object_key)) {
+            abort(404);
+        }
+
+        return Storage::disk('public')->response($upload->object_key, null, [
+            'Content-Type' => $upload->content_type,
+            'Cache-Control' => 'public, max-age=86400',
         ]);
     }
 
