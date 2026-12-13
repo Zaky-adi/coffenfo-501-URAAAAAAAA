@@ -98,19 +98,19 @@
     </div>
 </main>
 
-<<<<<<< Updated upstream
-<script id="loc-script">
-    // Dropdown lokasi: klik tombol -> daftar muncul; pilih -> label berubah dan pilihan diingat di browser
-    (function () {
-        const KEY = 'coffenfo.location';
-        const btn = document.getElementById('loc-btn'), menu = document.getElementById('loc-menu'), label = document.getElementById('loc-label');
-        if (!btn) return;
-        const items = [...menu.querySelectorAll('button')];
+@yield('footer')
 
-        function setLoc(v, save) {
-            label.textContent = v;
-            items.forEach(i => i.setAttribute('aria-selected', String(i.dataset.v === v)));
+@stack('scripts')
+<script>
+    (() => {
+        const dropdown = document.getElementById('location-dropdown');
+        if (!dropdown) return;
+
+        const trigger = document.getElementById('location-trigger');
+        const menu = document.getElementById('location-options');
+        const valueLabel = document.getElementById('location-value');
         const source = dropdown.querySelector('.loc-source');
+        const options = [...menu.querySelectorAll('[role="option"]')];
         let closeTimer;
 
         function closeDropdown(returnFocus = false) {
