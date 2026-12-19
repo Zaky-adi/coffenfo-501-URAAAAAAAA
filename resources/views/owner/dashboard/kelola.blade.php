@@ -3,7 +3,7 @@
 @section('title', 'Kelola Cafe')
 
 @section('content')
-<div class="admin-shell" id="owner-cafe-management" data-cafe-public-id="">
+<div class="admin-shell" id="owner-cafe-management" data-cafe-public-id="" data-create-mode="{{ request('mode') === 'create' ? 'true' : 'false' }}" data-kelola-url="{{ route('owner.kelola') }}">
     {{-- OWNER SIDEBAR --}}
     @include('owner.partials.sidebar')
 
@@ -47,19 +47,23 @@
                 </div>
 
                 <div class="owner-head-actions">
-                    <button type="button" class="btn-owner-outline" id="previewCafeBtn">
-                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M1.333 8C1.333 8 4 3.333 8 3.333S14.667 8 14.667 8 12 12.667 8 12.667 1.333 8 1.333 8Z" stroke="#2A1A10" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="8" r="2" stroke="#2A1A10" stroke-width="1.2"/></svg>
-                        <span>Pratinjau halaman</span>
-                    </button>
-                    <button type="button" class="btn-owner-green" id="saveCafeChangesBtn">
+                    <a href="{{ route('owner.daftarkan-kafe') }}" class="btn-owner-outline owner-add-cafe-link" id="ownerAddCafeLink"><i class="bi bi-plus-lg" aria-hidden="true"></i><span>Tambah cafe</span></a>
+                    <button type="button" class="btn-owner-outline" id="ownerBackToCafeCards" hidden><i class="bi bi-arrow-left" aria-hidden="true"></i><span>Pilih cafe lain</span></button>
+                    <button type="button" class="btn-owner-green" id="saveCafeChangesBtn" hidden>
                         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m3.333 8 3.334 3.333 6-6.666" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                         <span>Simpan perubahan</span>
                     </button>
                 </div>
             </div>
 
+            <div class="owner-cafe-switcher" id="ownerCafeSwitcher">
+                <div id="ownerCafeSelectorWrap" hidden>
+                    <span class="owner-field-label">Pilih cafe yang dikelola</span>
+                    <div class="owner-cafe-card-list" id="ownerCafeCards" role="radiogroup" aria-label="Pilih cafe yang dikelola"></div>
+                </div>
+            </div>
             {{-- 2-COLUMN RESPONSIVE GRID --}}
-            <form id="kelolaCafeForm" onsubmit="return false;">
+            <form id="kelolaCafeForm" onsubmit="return false;" hidden>
                 <div class="row g-3 g-xl-4 align-items-start">
                     {{-- LEFT COLUMN: INFORMASI CAFE + JAM OPERASIONAL --}}
                     <div class="col-12 col-xl-8">
@@ -103,6 +107,7 @@
                                     <div class="col-12 col-md-6">
                                         <label for="cafePriceRange" class="owner-field-label">Kisaran harga</label>
                                         <select id="cafePriceRange" class="form-select owner-field-input">
+                                            <option value="">Pilih kisaran harga</option>
                                             @foreach ($priceRanges as $range)
                                                 <option value="{{ $range }}" @selected($cafe['price_range'] === $range)>{{ $range }}</option>
                                             @endforeach
@@ -115,6 +120,7 @@
                             <section class="owner-card">
                                 <div class="owner-card-head mb-3">
                                     <h5>Jam operasional</h5>
+                                    <small class="text-muted" id="copyMondayHoursHint" hidden>Jadwal Senin otomatis disalin ke hari lain saat menambahkan kafe.</small>
                                 </div>
 
                                 <div class="owner-hours-list">
@@ -314,38 +320,20 @@
     </div>
 </div>
 
-{{-- MODAL: PRATINJAU HALAMAN CAFE --}}
-<div class="modal fade" id="cafePreviewModal" tabindex="-1" aria-labelledby="cafePreviewTitle" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
+<div class="modal fade" id="addCustomCoffeeProfileModal" tabindex="-1" aria-labelledby="addCustomCoffeeProfileTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content owner-modal-content">
             <div class="modal-header border-0 pb-1">
-                <div>
-                    <h5 class="modal-title fw-bold" id="cafePreviewTitle">Pratinjau Profil Cafe</h5>
-                    <small class="text-muted">Tampilan ringkas profil cafe di katalog Coffenfo</small>
-                </div>
+                <div><h5 class="modal-title fw-bold" id="addCustomCoffeeProfileTitle">Tambah pilihan kopi</h5><small class="text-muted">Tambahkan pilihan khusus untuk cafe ini.</small></div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
             </div>
             <div class="modal-body pt-3">
-                <div class="owner-preview-box">
-                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-                        <h4 class="fw-bold mb-0" id="previewName">{{ $cafe['name'] }}</h4>
-                        <span class="owner-status-pill" id="previewOrderBadge">
-                            <span class="dot"></span>
-                            Menerima Pesanan Online
-                        </span>
-                    </div>
-                    <p class="small text-muted mb-3">
-                        <span id="previewCategory">{{ $cafe['category'] }}</span> &bull;
-                        <span id="previewArea">{{ $cafe['area'] }}</span> &bull;
-                        <span id="previewPrice">{{ $cafe['price_range'] }}</span>
-                    </p>
-                    <p class="small mb-3" id="previewDescription">{{ $cafe['description'] }}</p>
-                    <div class="small text-muted mb-3">
-                        <i class="bi bi-geo-alt me-1"></i>
-                        <span id="previewAddress">{{ $cafe['address'] }}</span>
-                    </div>
-                    <div class="d-flex flex-wrap gap-2" id="previewFacilities"></div>
-                </div>
+                <label for="customCoffeeProfileName" class="owner-field-label">Nama pilihan</label>
+                <input id="customCoffeeProfileName" class="form-control owner-field-input" maxlength="80" minlength="2" required placeholder="Masukkan nama pilihan">
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn-owner-outline" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn-owner-green" id="addCustomCoffeeProfileButton"><i class="bi bi-plus-lg" aria-hidden="true"></i> Tambahkan</button>
             </div>
         </div>
     </div>

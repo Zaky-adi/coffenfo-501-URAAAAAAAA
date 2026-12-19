@@ -43,6 +43,7 @@ class CafeManagementController extends Controller
         $data['species_ids'] = DB::table('cafe_species')->where('cafe_id', $cafe->id)->pluck('species_id')->map(fn ($id) => (int) $id)->all();
         $data['roast_level_ids'] = DB::table('cafe_roast_levels')->where('cafe_id', $cafe->id)->pluck('roast_level_id')->map(fn ($id) => (int) $id)->all();
         $data['brew_method_ids'] = DB::table('cafe_brew_methods')->where('cafe_id', $cafe->id)->pluck('brew_method_id')->map(fn ($id) => (int) $id)->all();
+        $data['custom_coffee_profiles'] = DB::table('cafe_custom_coffee_profiles')->where('cafe_id', $cafe->id)->orderBy('name')->get(['type', 'name'])->groupBy('type')->map(fn ($items) => $items->pluck('name')->all())->all();
         $data['custom_facilities'] = DB::table('cafe_custom_facilities')->where('cafe_id', $cafe->id)->orderBy('name')->pluck('name')->all();
         return $this->success($data);
     }
@@ -175,6 +176,11 @@ class CafeManagementController extends Controller
             'serving_method_ids' => ['sometimes', 'array'], 'serving_method_ids.*' => ['distinct', 'integer', 'exists:serving_methods,id'],
             'facility_ids' => ['sometimes', 'array'], 'facility_ids.*' => ['distinct', 'integer', 'exists:facilities,id'],
             'custom_facilities' => ['sometimes', 'array', 'max:20'], 'custom_facilities.*' => ['required', 'string', 'min:2', 'max:80', 'distinct'],
+            'custom_coffee_profiles' => ['sometimes', 'array:bean_type_ids,species_ids,roast_level_ids,brew_method_ids'],
+            'custom_coffee_profiles.bean_type_ids' => ['sometimes', 'array', 'max:20'], 'custom_coffee_profiles.bean_type_ids.*' => ['required', 'string', 'min:2', 'max:80', 'distinct'],
+            'custom_coffee_profiles.species_ids' => ['sometimes', 'array', 'max:20'], 'custom_coffee_profiles.species_ids.*' => ['required', 'string', 'min:2', 'max:80', 'distinct'],
+            'custom_coffee_profiles.roast_level_ids' => ['sometimes', 'array', 'max:20'], 'custom_coffee_profiles.roast_level_ids.*' => ['required', 'string', 'min:2', 'max:80', 'distinct'],
+            'custom_coffee_profiles.brew_method_ids' => ['sometimes', 'array', 'max:20'], 'custom_coffee_profiles.brew_method_ids.*' => ['required', 'string', 'min:2', 'max:80', 'distinct'],
             'photo_upload_ids' => ['sometimes', 'array', 'max:15'], 'photo_upload_ids.*' => ['distinct', 'uuid'],
             'keep_photo_urls' => ['sometimes', 'array', 'max:15'], 'keep_photo_urls.*' => ['required', 'string', 'max:2048', 'distinct'],
             'cover_upload_id' => ['sometimes', 'nullable', 'uuid'],
@@ -194,6 +200,12 @@ class CafeManagementController extends Controller
         $customNames = array_map(static fn (string $name): string => mb_strtolower(trim($name)), $data['custom_facilities'] ?? []);
         if (count($customNames) !== count(array_unique($customNames))) {
             abort(response()->json(['success' => false, 'error' => ['code' => 'VALIDATION_ERROR', 'message' => 'Nama fasilitas tambahan tidak boleh duplikat.', 'details' => []], 'request_id' => (string) Str::uuid()], 422));
+        }
+        foreach ($data['custom_coffee_profiles'] ?? [] as $names) {
+            $normalized = array_map(static fn (string $name): string => mb_strtolower(trim($name)), $names);
+            if (count($normalized) !== count(array_unique($normalized))) {
+                abort(response()->json(['success' => false, 'error' => ['code' => 'VALIDATION_ERROR', 'message' => 'Pilihan profil kopi tambahan tidak boleh duplikat.', 'details' => []], 'request_id' => (string) Str::uuid()], 422));
+            }
         }
         if (array_key_exists('has_self_roasting', $data) && !array_key_exists('has_self_brewing', $data)) $data['has_self_brewing'] = $data['has_self_roasting'];
         unset($data['has_self_roasting']);
@@ -242,6 +254,20 @@ class CafeManagementController extends Controller
                 for ($suffix = 2; in_array($slug, $usedSlugs, true); $suffix++) $slug = $baseSlug . '-' . $suffix;
                 $usedSlugs[] = $slug;
                 DB::table('cafe_custom_facilities')->insert(['cafe_id' => $cafeId, 'name' => trim($name), 'slug' => $slug, 'created_at' => now(), 'updated_at' => now()]);
+            }
+        }
+        if (array_key_exists('custom_coffee_profiles', $data)) {
+            $profileTypes = ['bean_type_ids' => 'bean_type', 'species_ids' => 'species', 'roast_level_ids' => 'roast_level', 'brew_method_ids' => 'brew_method'];
+            DB::table('cafe_custom_coffee_profiles')->where('cafe_id', $cafeId)->delete();
+            foreach ($profileTypes as $key => $type) {
+                $usedSlugs = [];
+                foreach ($data['custom_coffee_profiles'][$key] ?? [] as $name) {
+                    $baseSlug = Str::slug($name) ?: 'pilihan';
+                    $slug = $baseSlug;
+                    for ($suffix = 2; in_array($slug, $usedSlugs, true); $suffix++) $slug = $baseSlug . '-' . $suffix;
+                    $usedSlugs[] = $slug;
+                    DB::table('cafe_custom_coffee_profiles')->insert(['cafe_id' => $cafeId, 'type' => $type, 'name' => trim($name), 'slug' => $slug, 'created_at' => now(), 'updated_at' => now()]);
+                }
             }
         }
         if (array_key_exists('opening_hours', $data)) {
@@ -297,7 +323,7 @@ class CafeManagementController extends Controller
     {
         $more = $rows->count() > $limit; $items = $rows->take($limit)->values();
         $nextId = $more ? $items->last()->id : null;
-        $data = $items->map(fn ($row) => ['public_id' => $row->public_id, 'name' => $row->name, 'slug' => $row->slug, 'tagline' => $row->tagline, 'status' => $row->status, 'address' => $row->address, 'area_id' => $row->area_id, 'owner_public_id' => $row->owner_id ? DB::table('users')->where('id', $row->owner_id)->value('public_id') : null])->all();
+        $data = $items->map(fn ($row) => ['public_id' => $row->public_id, 'name' => $row->name, 'slug' => $row->slug, 'tagline' => $row->tagline, 'status' => $row->status, 'address' => $row->address, 'area_id' => $row->area_id, 'cover_photo' => $row->cover_photo, 'avg_rating' => (float) $row->avg_rating, 'review_count' => (int) $row->review_count, 'price_range' => (int) $row->price_range_new, 'owner_public_id' => $row->owner_id ? DB::table('users')->where('id', $row->owner_id)->value('public_id') : null])->all();
         return $this->success(['items' => $data, 'limit' => $limit, 'has_more' => $more, 'next_cursor' => $nextId ? $this->encodeCursor((int) $nextId) : null]);
     }
     private function encodeCursor(int $id): string { return rtrim(strtr(base64_encode((string) $id), '+/', '-_'), '='); }

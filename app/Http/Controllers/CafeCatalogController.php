@@ -136,10 +136,11 @@ class CafeCatalogController extends Controller
             && ($hours->close_time < $hours->open_time ? ($nowTime >= $hours->open_time || $nowTime <= $hours->close_time) : ($nowTime >= $hours->open_time && $nowTime <= $hours->close_time));
         $data['is_open_now'] = (bool) $isOpen;
         $data['open_until'] = $isOpen ? $hours->close_time : null;
-        $data['beans'] = $this->relatedNames('cafe_bean_types', 'bean_types', 'bean_type_id', $cafe->id);
-        $data['species'] = $this->relatedNames('cafe_species', 'coffee_species', 'species_id', $cafe->id);
-        $data['roast_levels'] = $this->relatedNames('cafe_roast_levels', 'roast_levels', 'roast_level_id', $cafe->id);
-        $data['brew_methods'] = $this->relatedNames('cafe_brew_methods', 'brew_methods', 'brew_method_id', $cafe->id);
+        $customCoffeeProfiles = DB::table('cafe_custom_coffee_profiles')->where('cafe_id', $cafe->id)->get(['type', 'name', 'slug']);
+        $data['beans'] = array_merge($this->relatedNames('cafe_bean_types', 'bean_types', 'bean_type_id', $cafe->id), $customCoffeeProfiles->where('type', 'bean_type')->values()->all());
+        $data['species'] = array_merge($this->relatedNames('cafe_species', 'coffee_species', 'species_id', $cafe->id), $customCoffeeProfiles->where('type', 'species')->values()->all());
+        $data['roast_levels'] = array_merge($this->relatedNames('cafe_roast_levels', 'roast_levels', 'roast_level_id', $cafe->id), $customCoffeeProfiles->where('type', 'roast_level')->values()->all());
+        $data['brew_methods'] = array_merge($this->relatedNames('cafe_brew_methods', 'brew_methods', 'brew_method_id', $cafe->id), $customCoffeeProfiles->where('type', 'brew_method')->values()->all());
         $data['serving_methods'] = $this->relatedNames('cafe_serving_methods', 'serving_methods', 'serving_method_id', $cafe->id);
         $data['facilities'] = array_merge(
             $this->relatedNames('cafe_facilities', 'facilities', 'facility_id', $cafe->id),

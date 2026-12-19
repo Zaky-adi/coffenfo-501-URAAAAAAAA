@@ -2,13 +2,26 @@ document.addEventListener('DOMContentLoaded', () => {
     const cafePage = document.getElementById('owner-cafe-management');
     const profileMessage = document.getElementById('cafeProfileMessage');
     const profileSaveButton = document.getElementById('saveCafeChangesBtn');
+    const cafeForm = document.getElementById('kelolaCafeForm');
+    const ownerCafeCards = document.getElementById('ownerCafeCards');
+    const ownerCafeSelectorWrap = document.getElementById('ownerCafeSelectorWrap');
+    const ownerCafeSwitcher = document.getElementById('ownerCafeSwitcher');
+    const ownerBackToCafeCards = document.getElementById('ownerBackToCafeCards');
+    const ownerAddCafeLink = document.getElementById('ownerAddCafeLink');
     let currentCafe = null;
+    let creatingCafe = cafePage.dataset.createMode === 'true';
+    let cafeFormVisible = false;
+    let isEditing = true;
     let areas = [];
+    let ownerCafeSummaries = [];
+    let ownerMasterData = null;
     let facilityCatalog = [];
     let selectedFacilityIds = [];
     const coffeeProfile = {
         bean_type_ids: [], species_ids: [], roast_level_ids: [], brew_method_ids: [],
     };
+    const coffeeOptions = { bean_type_ids: [], species_ids: [], roast_level_ids: [], brew_method_ids: [] };
+    const customCoffeeOptions = { bean_type_ids: [], species_ids: [], roast_level_ids: [], brew_method_ids: [] };
     const coffeeCatalogs = [
         ['beans', 'bean_type_ids', 'coffeeBeanTypeChips'],
         ['species', 'species_ids', 'coffeeSpeciesChips'],
@@ -16,6 +29,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ['brew-methods', 'brew_method_ids', 'coffeeBrewMethodChips'],
     ];
     let customFacilities = [];
+    let activeCoffeeProfileKey = null;
     let savedFormState = null;
     let existingPhotos = [];
     let pendingPhotos = [];
@@ -29,9 +43,10 @@ document.addEventListener('DOMContentLoaded', () => {
     let photoStatusTimer;
     const syncPhotoUploadState = () => {
         const full = existingPhotos.length + pendingPhotos.length >= photoLimit;
-        photoUploadZone?.classList.toggle('is-disabled', full);
-        photoUploadZone?.setAttribute('aria-disabled', String(full));
-        if (photoInput) photoInput.disabled = full;
+        const unavailable = !isEditing || full;
+        photoUploadZone?.classList.toggle('is-disabled', unavailable);
+        photoUploadZone?.setAttribute('aria-disabled', String(unavailable));
+        if (photoInput) photoInput.disabled = !isEditing || full;
     };
     const photoGalleryModal = document.getElementById('cafePhotosModal');
     const photoGallery = document.getElementById('cafePhotosGalleryGrid');
@@ -60,6 +75,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const item = document.createElement('div'); item.className = 'owner-photo-gallery-item';
             const image = document.createElement('img'); image.src = photo.preview; image.alt = `Foto kafe ${start + offset + 1}`; item.append(image);
             const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'owner-photo-remove'; remove.setAttribute('aria-label', `Hapus foto ${start + offset + 1}`); remove.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i>';
+            remove.disabled = !isEditing;
             remove.addEventListener('click', () => { removeCafePhoto(photo); photoGalleryPage = Math.min(photoGalleryPage, Math.max(0, Math.ceil(cafePhotos().length / 3) - 1)); renderPhotoGallery(); });
             item.append(remove); return item;
         }));
@@ -98,6 +114,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const badge = document.createElement('span'); badge.className = 'owner-photo-cover'; badge.textContent = 'Sampul'; slot.append(badge);
             }
             const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'owner-photo-remove'; remove.setAttribute('aria-label', `Hapus foto ${index + 1}`); remove.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i>';
+            remove.disabled = !isEditing;
             remove.addEventListener('click', event => { event.stopPropagation(); removeCafePhoto(photo); });
             slot.append(remove); photoGrid.append(slot);
         });
@@ -111,6 +128,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (['success', 'secondary'].includes(type)) {
             profileMessageTimer = setTimeout(() => profileMessage.classList.add('d-none'), 4000);
         }
+    };
+    const setCafeFormVisible = visible => {
+        cafeFormVisible = visible;
+        if (cafeForm) cafeForm.hidden = !visible;
+        profileSaveButton.hidden = !visible;
+        if (ownerCafeSwitcher) ownerCafeSwitcher.hidden = visible;
+        if (ownerBackToCafeCards) ownerBackToCafeCards.hidden = !visible;
+        if (ownerAddCafeLink) ownerAddCafeLink.hidden = visible;
     };
     document.getElementById('kelolaCafeForm')?.addEventListener('input', () => profileMessage?.classList.add('d-none'));
     document.getElementById('kelolaCafeForm')?.addEventListener('change', () => profileMessage?.classList.add('d-none'));
@@ -129,8 +154,28 @@ document.addEventListener('DOMContentLoaded', () => {
         facilities: [...document.querySelectorAll('#facilityChips .owner-facility-chip.is-selected')]
             .map(chip => chip.dataset.facilityId || chip.dataset.facility).sort(),
         coffee: Object.fromEntries(Object.entries(coffeeProfile).map(([key, ids]) => [key, [...ids].sort((a, b) => a - b)])),
+        customCoffee: Object.fromEntries(Object.entries(customCoffeeOptions).map(([key, items]) => [key, items.filter(item => item.selected).map(item => item.name).sort()])),
         photos: [photosChanged, ...existingPhotos.map(photo => photo.url).sort(), ...pendingPhotos.map(photo => `${photo.file.name}:${photo.file.size}`).sort()],
     });
+    const setEditMode = editable => {
+        isEditing = editable;
+        const form = document.getElementById('kelolaCafeForm');
+        form?.classList.toggle('is-readonly', !editable);
+        form?.querySelectorAll('input, select, textarea, button').forEach(control => { control.disabled = !editable; });
+        form?.querySelectorAll('.owner-time-input').forEach(input => {
+            input.disabled = !editable || input.closest('[data-day-row]')?.classList.contains('is-closed');
+            const trigger = input.closest('.owner-time-control')?.querySelector('.owner-time-trigger');
+            if (trigger) trigger.disabled = !editable || input.closest('[data-day-row]')?.classList.contains('is-closed');
+        });
+        photoGallery?.querySelectorAll('.owner-photo-remove').forEach(button => { button.disabled = !editable; });
+        const label = profileSaveButton.querySelector('span');
+        const icon = profileSaveButton.querySelector('svg, i');
+        if (label) label.textContent = editable ? (creatingCafe ? 'Tambah cafe' : 'Simpan perubahan') : 'Edit';
+        if (icon) icon.outerHTML = editable
+            ? '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m3.333 8 3.334 3.333 6-6.666" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+            : '<i class="bi bi-pencil" aria-hidden="true"></i>';
+        syncPhotoUploadState();
+    };
     const apiRequest = async (url, options = {}) => {
         const response = await fetch(url, {
             credentials: 'same-origin', ...options,
@@ -143,29 +188,121 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         return result.data;
     };
-    const loadCafeProfile = async () => {
+    const renderOwnerCafeCards = selectedId => {
+        if (!ownerCafeCards) return;
+        const options = creatingCafe ? [{ public_id: '__new__', name: 'Kafe baru', tagline: 'Form kosong', isNew: true }] : [];
+        options.push(...ownerCafeSummaries);
+        if (ownerCafeSelectorWrap) ownerCafeSelectorWrap.hidden = options.length === 0;
+        ownerCafeCards.replaceChildren(...options.map(cafe => {
+            const selected = cafe.public_id === selectedId;
+            const card = document.createElement('button');
+            card.type = 'button';
+            card.className = `owner-cafe-select-card${cafe.isNew ? ' owner-cafe-select-add' : ''}${selected ? ' is-active' : ''}`;
+            card.dataset.cafeId = cafe.public_id;
+            card.setAttribute('role', 'radio');
+            card.setAttribute('aria-checked', String(selected));
+            card.setAttribute('aria-pressed', String(selected));
+
+            const thumb = document.createElement('span');
+            thumb.className = 'owner-cafe-select-thumb';
+            if (cafe.isNew) thumb.innerHTML = '<i class="bi bi-plus-lg" aria-hidden="true"></i>';
+            else if (cafe.cover_photo) {
+                const image = document.createElement('img');
+                image.src = cafe.cover_photo;
+                image.alt = '';
+                thumb.append(image);
+            } else thumb.innerHTML = '<i class="bi bi-cup-hot" aria-hidden="true"></i>';
+            const status = document.createElement('span');
+            status.className = 'owner-cafe-select-status';
+            status.textContent = cafe.isNew ? 'Mode tambah' : ({ active: 'Aktif', pending: 'Menunggu verifikasi', draft: 'Draft', suspended: 'Ditangguhkan' }[cafe.status] || 'Kafe');
+            thumb.append(status);
+
+            const copy = document.createElement('span'); copy.className = 'owner-cafe-select-copy';
+            if (cafe.isNew) {
+                const title = document.createElement('span'); title.className = 'owner-cafe-select-title';
+                const name = document.createElement('strong'); name.textContent = 'Tambah cafe baru';
+                title.append(name); copy.append(title);
+                const hint = document.createElement('span'); hint.className = 'owner-cafe-select-address'; hint.textContent = 'Buka form kosong untuk kafe baru';
+                copy.append(hint);
+            } else {
+                const title = document.createElement('span'); title.className = 'owner-cafe-select-title';
+                const name = document.createElement('strong'); name.textContent = cafe.name;
+                const rating = document.createElement('span'); rating.className = 'owner-cafe-select-rating';
+                rating.textContent = `★ ${Number(cafe.avg_rating || 0).toFixed(1)}`;
+                title.append(name, rating);
+                const areaName = ownerMasterData?.areaData.find(area => Number(area.id) === Number(cafe.area_id))?.name;
+                const address = document.createElement('span'); address.className = 'owner-cafe-select-address';
+                address.innerHTML = '<i class="bi bi-geo-alt" aria-hidden="true"></i> ';
+                address.append(document.createTextNode(cafe.address || areaName || 'Alamat belum diisi'));
+                const tag = document.createElement('span'); tag.className = 'owner-cafe-select-tag'; tag.textContent = cafe.tagline || areaName || 'Cafe';
+                const foot = document.createElement('span'); foot.className = 'owner-cafe-select-foot';
+                const price = document.createElement('b'); price.className = 'owner-cafe-select-price';
+                price.textContent = '$'.repeat(Math.max(1, Math.min(3, Number(cafe.price_range || 2))));
+                const reviews = document.createElement('span'); reviews.textContent = `${Number(cafe.review_count || 0)} ulasan`;
+                foot.append(price, reviews);
+                copy.append(title, address, tag, foot);
+            }
+            card.append(thumb, copy);
+            return card;
+        }));
+    };
+    const loadCafeProfile = async selectedPublicId => {
         try {
-            const [ownedCafes, areaData, facilityOptions, ...catalogs] = await Promise.all([
-                apiRequest('/api/v1/owner/cafes'), apiRequest('/api/v1/master/areas'), apiRequest('/api/v1/master/facilities'),
-                ...coffeeCatalogs.map(([endpoint]) => apiRequest(`/api/v1/master/${endpoint}`)),
-            ]);
-            const cafeSummary = ownedCafes.items?.[0];
+            profileSaveButton.disabled = true;
+            if (selectedPublicId) {
+                creatingCafe = selectedPublicId === '__new__';
+                setCafeFormVisible(false);
+            }
+            if (!ownerMasterData) {
+                const [ownedCafes, areaData, facilityOptions, ...catalogs] = await Promise.all([
+                    apiRequest('/api/v1/owner/cafes'), apiRequest('/api/v1/master/areas'), apiRequest('/api/v1/master/facilities'),
+                    ...coffeeCatalogs.map(([endpoint]) => apiRequest(`/api/v1/master/${endpoint}`)),
+                ]);
+                ownerCafeSummaries = ownedCafes.items || [];
+                ownerMasterData = { areaData, facilityOptions, catalogs };
+            }
+            if (!selectedPublicId) {
+                renderOwnerCafeCards(null);
+                setCafeFormVisible(false);
+                profileSaveButton.disabled = true;
+                return true;
+            }
+            renderOwnerCafeCards(selectedPublicId);
+            if (creatingCafe && selectedPublicId === '__new__') {
+                const copyMondayHint = document.getElementById('copyMondayHoursHint');
+                if (copyMondayHint) copyMondayHint.hidden = false;
+                initializeEmptyCafeForm();
+                return true;
+            }
+            const cafeSummary = ownerCafeSummaries.find(cafe => cafe.public_id === selectedPublicId) || ownerCafeSummaries[0];
             if (!cafeSummary) throw new Error('Akun ini belum memiliki kafe. Daftarkan kafe terlebih dahulu.');
             const cafe = await apiRequest(`/api/v1/owner/cafes/${encodeURIComponent(cafeSummary.public_id)}`);
+            const copyMondayHint = document.getElementById('copyMondayHoursHint');
+            if (copyMondayHint) copyMondayHint.hidden = true;
+            pendingPhotos.forEach(photo => URL.revokeObjectURL(photo.preview));
+            pendingPhotos = []; photosChanged = false;
             currentCafe = cafe;
+            renderOwnerCafeCards(cafe.public_id);
             existingPhotos = cafe.photos || [];
             renderCafePhotos();
-            facilityCatalog = facilityOptions;
+            facilityCatalog = ownerMasterData.facilityOptions;
             selectedFacilityIds = (cafe.facility_ids || []).map(Number);
             customFacilities = (cafe.custom_facilities || []).map(name => ({ name, selected: true }));
             renderFacilities();
             coffeeCatalogs.forEach(([, key], index) => {
+                coffeeOptions[key] = ownerMasterData.catalogs[index];
                 coffeeProfile[key] = (cafe[key] || []).map(Number);
-                renderCoffeeChoices(catalogs[index], coffeeProfile[key], coffeeCatalogs[index][2], key);
+                const customType = { bean_type_ids: 'bean_type', species_ids: 'species', roast_level_ids: 'roast_level', brew_method_ids: 'brew_method' }[key];
+                customCoffeeOptions[key] = (cafe.custom_coffee_profiles?.[customType] || []).map(name => ({ name, selected: true }));
+                renderCoffeeChoices(key, coffeeCatalogs[index][2]);
             });
             document.getElementById('coffeeNote').value = cafe.coffee_note || '';
-            areas = areaData;
+            areas = ownerMasterData.areaData;
             cafePage.dataset.cafePublicId = cafe.public_id;
+            const sidebarCafeName = document.getElementById('ownerSidebarCafeName');
+            const sidebarCafeArea = document.getElementById('ownerSidebarCafeArea');
+            if (sidebarCafeName) sidebarCafeName.textContent = cafe.name;
+            if (sidebarCafeArea) sidebarCafeArea.textContent = cafe.area_name || '';
 
             const areaSelect = document.getElementById('cafeArea');
             areaSelect.replaceChildren(...areas.map(area => new Option(area.name, area.id, false, Number(area.id) === Number(cafe.area_id))));
@@ -175,7 +312,7 @@ document.addEventListener('DOMContentLoaded', () => {
             categoryInput.value = category;
             document.getElementById('cafeDescription').value = cafe.description || '';
             document.getElementById('cafeAddress').value = cafe.address || '';
-            document.getElementById('cafePriceRange').selectedIndex = Math.max(0, Number(cafe.price_range || 2) - 1);
+            document.getElementById('cafePriceRange').selectedIndex = Math.max(1, Number(cafe.price_range || 2));
             const hours = new Map((cafe.opening_hours || []).map(item => [Number(item.day), item]));
             document.querySelectorAll('[data-day-row]').forEach(row => {
                 const schedule = hours.get(Number(row.dataset.day));
@@ -192,10 +329,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 checkbox.dispatchEvent(new Event('change', { bubbles: true }));
             });
             profileSaveButton.disabled = false;
+            setEditMode(creatingCafe);
+            setCafeFormVisible(true);
             savedFormState = JSON.stringify(getFormState());
+            return true;
         } catch (error) {
             showProfileMessage(error.message || 'Profil kafe gagal dimuat.');
-            profileSaveButton.disabled = true;
+            profileSaveButton.disabled = !currentCafe;
+            setCafeFormVisible(Boolean(currentCafe));
+            renderOwnerCafeCards(currentCafe?.public_id || (creatingCafe ? '__new__' : null));
+            return false;
         }
     };
     const renderFacilities = () => {
@@ -222,13 +365,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const addButton = document.createElement('button'); addButton.type = 'button';
         addButton.className = 'owner-facility-chip owner-facility-add';
         addButton.setAttribute('aria-label', 'Tambah fasilitas'); addButton.setAttribute('data-add-facility', '');
-        addButton.innerHTML = '<i class="bi bi-plus-lg" aria-hidden="true"></i><span>Tambah fasilitas</span>';
+        addButton.innerHTML = '<i class="bi bi-plus-lg" aria-hidden="true"></i><span>Tambah</span>';
         container.replaceChildren(...chips, addButton);
     };
-    const renderCoffeeChoices = (options, selectedIds, containerId, profileKey) => {
+    const renderCoffeeChoices = (profileKey, containerId) => {
         const container = document.getElementById(containerId);
-        container.replaceChildren(...options.map(option => {
-            const selected = selectedIds.includes(Number(option.id));
+        const options = coffeeOptions[profileKey];
+        const chips = options.map(option => {
+            const selected = coffeeProfile[profileKey].includes(Number(option.id));
             const button = document.createElement('button'); button.type = 'button';
             button.className = `owner-facility-chip${selected ? ' is-selected' : ''}`;
             button.dataset.profileId = option.id; button.dataset.profileKey = profileKey;
@@ -236,10 +380,99 @@ document.addEventListener('DOMContentLoaded', () => {
             const icon = document.createElement('i'); icon.className = 'bi bi-check2 chip-check'; icon.setAttribute('aria-hidden', 'true');
             const name = document.createElement('span'); name.textContent = option.name;
             button.append(icon, name); return button;
-        }));
+        });
+        customCoffeeOptions[profileKey].forEach(option => {
+            const button = document.createElement('button'); button.type = 'button';
+            button.className = `owner-facility-chip${option.selected ? ' is-selected' : ''}`;
+            button.dataset.customProfileKey = profileKey; button.dataset.facility = option.name;
+            button.setAttribute('aria-pressed', String(option.selected));
+            const icon = document.createElement('i'); icon.className = 'bi bi-check2 chip-check'; icon.setAttribute('aria-hidden', 'true');
+            const name = document.createElement('span'); name.textContent = option.name;
+            button.append(icon, name); chips.push(button);
+        });
+        const add = document.createElement('button'); add.type = 'button';
+        add.className = 'owner-facility-chip owner-facility-add'; add.dataset.addCoffeeProfile = profileKey;
+        add.setAttribute('aria-label', 'Tambah pilihan');
+        add.innerHTML = '<i class="bi bi-plus-lg" aria-hidden="true"></i><span>Tambah</span>';
+        container.replaceChildren(...chips, add);
+    };
+    const initializeEmptyCafeForm = () => {
+        pendingPhotos.forEach(photo => URL.revokeObjectURL(photo.preview));
+        currentCafe = null;
+        existingPhotos = [];
+        pendingPhotos = [];
+        photosChanged = false;
+        cafePage.dataset.createMode = 'true';
+        const copyMondayHint = document.getElementById('copyMondayHoursHint');
+        if (copyMondayHint) copyMondayHint.hidden = false;
+        cafePage.dataset.cafePublicId = '';
+        renderOwnerCafeCards('__new__');
+        renderCafePhotos();
+        facilityCatalog = ownerMasterData.facilityOptions;
+        selectedFacilityIds = [];
+        customFacilities = [];
+        renderFacilities();
+        coffeeCatalogs.forEach(([, key], index) => {
+            coffeeOptions[key] = ownerMasterData.catalogs[index];
+            coffeeProfile[key] = [];
+            customCoffeeOptions[key] = [];
+            renderCoffeeChoices(key, coffeeCatalogs[index][2]);
+        });
+        areas = ownerMasterData.areaData;
+        const areaSelect = document.getElementById('cafeArea');
+        areaSelect.replaceChildren(new Option('Pilih area', '', true, true), ...areas.map(area => new Option(area.name, area.id)));
+        document.getElementById('cafeName').value = '';
+        document.getElementById('cafeCategory').value = '';
+        document.getElementById('cafeDescription').value = '';
+        document.getElementById('cafeAddress').value = '';
+        document.getElementById('cafePriceRange').selectedIndex = 0;
+        document.getElementById('coffeeNote').value = '';
+        document.querySelectorAll('[data-day-row]').forEach(row => {
+            const inputs = row.querySelectorAll('.owner-time-input');
+            inputs.forEach(input => {
+                input.value = '';
+                const trigger = input.closest('.owner-time-control')?.querySelector('.owner-time-trigger');
+                if (trigger) trigger.textContent = 'Pilih waktu';
+            });
+            const checkbox = row.querySelector('.owner-day-checkbox');
+            checkbox.checked = false;
+            checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        const sidebarCafeName = document.getElementById('ownerSidebarCafeName');
+        const sidebarCafeArea = document.getElementById('ownerSidebarCafeArea');
+        if (sidebarCafeName) sidebarCafeName.textContent = 'Kafe baru';
+        if (sidebarCafeArea) sidebarCafeArea.textContent = '';
+        profileSaveButton.disabled = false;
+        setEditMode(true);
+        setCafeFormVisible(true);
+        savedFormState = JSON.stringify(getFormState());
     };
     profileSaveButton.disabled = true;
+    setCafeFormVisible(false);
     loadCafeProfile();
+    ownerCafeCards?.addEventListener('click', async event => {
+        const card = event.target.closest('[data-cafe-id]');
+        const requestedId = card?.dataset.cafeId;
+        if (!requestedId || requestedId === currentCafe?.public_id || (requestedId === '__new__' && creatingCafe && cafeFormVisible)) return;
+        if (cafeFormVisible && savedFormState !== JSON.stringify(getFormState())
+            && !window.confirm('Perubahan kafe ini belum disimpan. Buang perubahan dan pindah kafe?')) {
+            renderOwnerCafeCards(currentCafe?.public_id || (creatingCafe ? '__new__' : null));
+            return;
+        }
+        const previousEditMode = isEditing;
+        ownerCafeCards.querySelectorAll('button').forEach(button => { button.disabled = true; });
+        setEditMode(false);
+        const loaded = await loadCafeProfile(requestedId);
+        if (!loaded && currentCafe) setEditMode(previousEditMode);
+        renderOwnerCafeCards(currentCafe?.public_id || (creatingCafe ? '__new__' : null));
+    });
+    document.getElementById('ownerBackToCafeCards')?.addEventListener('click', () => {
+        if (savedFormState !== JSON.stringify(getFormState())
+            && !window.confirm('Perubahan belum disimpan. Buang perubahan dan kembali ke daftar kafe?')) return;
+        setEditMode(false);
+        renderOwnerCafeCards(currentCafe?.public_id || (creatingCafe ? '__new__' : null));
+        setCafeFormVisible(false);
+    });
 
     const formatTimeLabel = value => {
         if (!value) return 'Pilih waktu';
@@ -314,6 +547,28 @@ document.addEventListener('DOMContentLoaded', () => {
         checkbox?.addEventListener('change', syncDayState);
         syncDayState();
     });
+    const copyMondaySchedule = () => {
+        if (!creatingCafe) return;
+        const monday = document.querySelector('[data-day-row][data-day="1"]');
+        if (!monday) return;
+        const sourceOpen = monday.querySelector('.owner-day-checkbox').checked;
+        const sourceTimes = [...monday.querySelectorAll('.owner-time-input')].map(input => input.value);
+        document.querySelectorAll('[data-day-row]').forEach(row => {
+            if (row === monday) return;
+            const checkbox = row.querySelector('.owner-day-checkbox');
+            checkbox.checked = sourceOpen;
+            checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+            row.querySelectorAll('.owner-time-input').forEach((input, index) => {
+                input.value = sourceTimes[index];
+                const trigger = input.closest('.owner-time-control')?.querySelector('.owner-time-trigger');
+                if (trigger) trigger.textContent = formatTimeLabel(input.value);
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+            });
+        });
+    };
+    const mondayRow = document.querySelector('[data-day-row][data-day="1"]');
+    mondayRow?.querySelector('.owner-day-checkbox')?.addEventListener('change', copyMondaySchedule);
+    mondayRow?.querySelectorAll('.owner-time-input').forEach(input => input.addEventListener('change', copyMondaySchedule));
     document.addEventListener('click', event => {
         if (!event.target.closest('.owner-time-control')) timePickers.forEach(picker => { picker.popup.hidden = true; });
     });
@@ -343,16 +598,31 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
     document.addEventListener('click', event => {
-        const chip = event.target.closest('[data-profile-key]');
+        const addOption = event.target.closest('[data-add-coffee-profile]');
+        if (addOption) {
+            activeCoffeeProfileKey = addOption.dataset.addCoffeeProfile;
+            const titles = { bean_type_ids: 'Tambah jenis beans', species_ids: 'Tambah asal beans', roast_level_ids: 'Tambah tingkat roasting', brew_method_ids: 'Tambah metode seduh' };
+            document.getElementById('addCustomCoffeeProfileTitle').textContent = titles[activeCoffeeProfileKey];
+            const input = document.getElementById('customCoffeeProfileName');
+            input.value = ''; input.setCustomValidity('');
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('addCustomCoffeeProfileModal')).show();
+            return;
+        }
+        const chip = event.target.closest('[data-profile-key], [data-custom-profile-key]');
         if (!chip) return;
         profileMessage?.classList.add('d-none');
-        const key = chip.dataset.profileKey;
-        const id = Number(chip.dataset.profileId);
         const selected = chip.classList.toggle('is-selected');
         chip.setAttribute('aria-pressed', String(selected));
-        coffeeProfile[key] = selected
-            ? [...new Set([...coffeeProfile[key], id])]
-            : coffeeProfile[key].filter(item => item !== id);
+        if (chip.dataset.customProfileKey) {
+            const item = customCoffeeOptions[chip.dataset.customProfileKey].find(option => option.name === chip.dataset.facility);
+            if (item) item.selected = selected;
+        } else {
+            const key = chip.dataset.profileKey;
+            const id = Number(chip.dataset.profileId);
+            coffeeProfile[key] = selected
+                ? [...new Set([...coffeeProfile[key], id])]
+                : coffeeProfile[key].filter(item => item !== id);
+        }
     });
 
     document.getElementById('addCustomFacilityButton')?.addEventListener('click', () => {
@@ -370,6 +640,25 @@ document.addEventListener('DOMContentLoaded', () => {
         showProfileMessage(`Fasilitas "${name}" berhasil ditambahkan. Simpan perubahan kafe untuk menerapkannya.`, 'success');
         const modal = document.getElementById('addCustomFacilityModal');
         if (window.bootstrap && modal) bootstrap.Modal.getOrCreateInstance(modal).hide();
+    });
+
+    document.getElementById('addCustomCoffeeProfileButton')?.addEventListener('click', () => {
+        const input = document.getElementById('customCoffeeProfileName');
+        const name = input.value.trim();
+        const options = coffeeOptions[activeCoffeeProfileKey] || [];
+        const custom = customCoffeeOptions[activeCoffeeProfileKey] || [];
+        input.setCustomValidity('');
+        if (name.length < 2) { input.setCustomValidity('Nama pilihan minimal 2 karakter.'); input.reportValidity(); return; }
+        if (options.some(option => option.name.localeCompare(name, undefined, { sensitivity: 'accent' }) === 0)
+            || custom.some(option => option.name.localeCompare(name, undefined, { sensitivity: 'accent' }) === 0)) {
+            input.setCustomValidity('Pilihan tersebut sudah ada.'); input.reportValidity(); return;
+        }
+        if (custom.length >= 20) { input.setCustomValidity('Maksimal 20 pilihan tambahan per bagian.'); input.reportValidity(); return; }
+        custom.push({ name, selected: true });
+        const containerId = coffeeCatalogs.find(([, key]) => key === activeCoffeeProfileKey)?.[2];
+        renderCoffeeChoices(activeCoffeeProfileKey, containerId);
+        showProfileMessage(`Pilihan "${name}" berhasil ditambahkan. Simpan perubahan kafe untuk menerapkannya.`, 'success');
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('addCustomCoffeeProfileModal')).hide();
     });
 
     // 3. Foto cafe: preview, upload ke storage, dan simpan relasi foto ke cafe.
@@ -474,65 +763,31 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
-    // 4. Pratinjau halaman modal
-    const previewBtn = document.getElementById('previewCafeBtn');
-    const previewModalEl = document.getElementById('cafePreviewModal');
-    const previewModal = previewModalEl && window.bootstrap ? new bootstrap.Modal(previewModalEl) : null;
-
-    previewBtn?.addEventListener('click', () => {
-        const name = document.getElementById('cafeName')?.value || 'Grind Now Coffe Bar';
-        const category = document.getElementById('cafeCategory')?.value || '-';
-        const areaSelect = document.getElementById('cafeArea');
-        const area = areaSelect?.selectedOptions[0]?.textContent || '-';
-        const price = document.getElementById('cafePriceRange')?.value || '-';
-        const desc = document.getElementById('cafeDescription')?.value || '-';
-        const addr = document.getElementById('cafeAddress')?.value || '-';
-        const acceptsOrders = document.getElementById('toggleAcceptOrders')?.checked;
-
-        document.getElementById('previewName').textContent = name;
-        document.getElementById('previewCategory').textContent = category;
-        document.getElementById('previewArea').textContent = area;
-        document.getElementById('previewPrice').textContent = price;
-        document.getElementById('previewDescription').textContent = desc;
-        document.getElementById('previewAddress').textContent = addr;
-
-        const orderBadge = document.getElementById('previewOrderBadge');
-        if (orderBadge) {
-            orderBadge.innerHTML = acceptsOrders
-                ? '<span class="dot"></span> Menerima Pesanan Online'
-                : '<span class="dot"></span> Pesanan Online Nonaktif';
-            orderBadge.classList.toggle('is-offline', !acceptsOrders);
-        }
-
-        const facContainer = document.getElementById('previewFacilities');
-        if (facContainer) {
-            facContainer.innerHTML = '';
-            document.querySelectorAll('#facilityChips .owner-facility-chip.is-selected').forEach((chip) => {
-                const span = document.createElement('span');
-                span.className = 'owner-preview-facility';
-                span.textContent = chip.dataset.facility || chip.textContent.trim();
-                facContainer.appendChild(span);
-            });
-        }
-
-        previewModal?.show();
-    });
-
-    // 5. Simpan perubahan -> Frame 24 Success Modal
+    // Simpan perubahan cafe.
     const saveBtn = document.getElementById('saveCafeChangesBtn');
     const savedModalEl = document.getElementById('cafeSavedModal');
     const savedModal = savedModalEl && window.bootstrap ? new bootstrap.Modal(savedModalEl) : null;
     let savedModalTimer;
+    let redirectAfterCreate = false;
     savedModalEl?.addEventListener('shown.bs.modal', () => {
         clearTimeout(savedModalTimer);
         savedModalTimer = setTimeout(() => savedModal?.hide(), 3000);
     });
-    savedModalEl?.addEventListener('hidden.bs.modal', () => clearTimeout(savedModalTimer));
+    savedModalEl?.addEventListener('hidden.bs.modal', () => {
+        clearTimeout(savedModalTimer);
+        if (redirectAfterCreate) window.location.assign(cafePage.dataset.kelolaUrl);
+    });
 
     saveBtn?.addEventListener('click', async () => {
-        if (!currentCafe) return;
-        if (savedFormState === JSON.stringify(getFormState())) {
+        if (!currentCafe && !creatingCafe) return;
+        if (!isEditing) {
+            profileMessage?.classList.add('d-none');
+            setEditMode(true);
+            return;
+        }
+        if (!creatingCafe && savedFormState === JSON.stringify(getFormState())) {
             showProfileMessage('Belum ada perubahan untuk disimpan.', 'secondary');
+            setEditMode(false);
             return;
         }
         saveBtn.disabled = true;
@@ -549,6 +804,11 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         const selectedArea = areas.find(area => Number(area.id) === Number(document.getElementById('cafeArea').value));
+        if (!selectedArea) {
+            showProfileMessage('Pilih area cafe terlebih dahulu.');
+            saveBtn.disabled = false;
+            return;
+        }
         const payload = {
             name: document.getElementById('cafeName').value.trim(),
             tagline: document.getElementById('cafeCategory').value || null,
@@ -556,9 +816,9 @@ document.addEventListener('DOMContentLoaded', () => {
             coffee_note: document.getElementById('coffeeNote').value.trim() || null,
             address: document.getElementById('cafeAddress').value.trim(),
             area_id: Number(document.getElementById('cafeArea').value),
-            price_range_new: Number(document.getElementById('cafePriceRange').selectedIndex + 1),
-            latitude: Number(selectedArea?.latitude ?? currentCafe.latitude),
-            longitude: Number(selectedArea?.longitude ?? currentCafe.longitude),
+            price_range_new: document.getElementById('cafePriceRange').selectedIndex <= 0 ? 2 : Number(document.getElementById('cafePriceRange').selectedIndex),
+            latitude: Number(selectedArea.latitude),
+            longitude: Number(selectedArea.longitude),
             opening_hours: hourRows.map(row => {
                 const inputs = row.querySelectorAll('.owner-time-input');
                 const isClosed = !row.querySelector('.owner-day-checkbox').checked;
@@ -573,6 +833,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 .map(chip => Number(chip.dataset.facilityId)).filter(Number.isInteger),
             custom_facilities: customFacilities.filter(item => item.selected).map(item => item.name),
             ...coffeeProfile,
+            custom_coffee_profiles: Object.fromEntries(Object.entries(customCoffeeOptions).map(([key, items]) => [key, items.filter(item => item.selected).map(item => item.name)])),
         };
         try {
             if (photosChanged) {
@@ -580,8 +841,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 payload.keep_photo_urls = existingPhotos.map(photo => photo.url);
                 payload.photo_upload_ids = pendingPhotos.map(photo => photo.uploadId);
             }
-            const savedCafe = await apiRequest(`/api/v1/owner/cafes/${encodeURIComponent(currentCafe.public_id)}`, {
-                method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+            const savedCafe = await apiRequest(creatingCafe ? '/api/v1/owner/cafes' : `/api/v1/owner/cafes/${encodeURIComponent(currentCafe.public_id)}`, {
+                method: creatingCafe ? 'POST' : 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
             });
             if (photosChanged) {
                 existingPhotos = [...existingPhotos, ...pendingPhotos.map((photo, index) => ({ url: photo.url, is_cover: !existingPhotos.some(item => item.is_cover) && index === 0 }))];
@@ -595,6 +856,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (currentCafe.photos) { existingPhotos = currentCafe.photos; renderCafePhotos(); }
             } catch (_) {}
             savedFormState = JSON.stringify(getFormState());
+            setEditMode(false);
+            if (creatingCafe) {
+                creatingCafe = false;
+                cafePage.dataset.createMode = 'false';
+                redirectAfterCreate = true;
+                if (!savedModal) window.location.assign(cafePage.dataset.kelolaUrl);
+                else savedModal.show();
+                return;
+            }
             savedModal?.show();
         } catch (error) {
             showProfileMessage(error.message || 'Perubahan profil kafe gagal disimpan.');

@@ -18,10 +18,10 @@
         </div>
 
         <div class="min-w-0">
-            <div class="owner-cafe-name">
+            <div class="owner-cafe-name" id="ownerSidebarCafeName">
                 Grind Now Coffee Bar
             </div>
-            <small>Batam Center</small>
+            <small id="ownerSidebarCafeArea">Batam Center</small>
         </div>
     </div>
 

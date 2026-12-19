@@ -5,14 +5,14 @@ namespace App\Http\Controllers\Owner;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
 class OwnerDashboardController extends Controller
 {
-    public function daftarkanCafe(): View
+    public function daftarkanCafe(): RedirectResponse
     {
-        abort_if(DB::table('cafes')->where('owner_id', Auth::id())->whereNull('deleted_at')->exists(), 404);
-        return view('owner.dashboard.daftar-cafe');
+        return redirect()->route('owner.kelola', ['mode' => 'create']);
     }
 
     public function index(): View
