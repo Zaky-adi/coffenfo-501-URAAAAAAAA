@@ -113,7 +113,7 @@
 
                             <div class="owner-profile-avatar-row">
                                 <div class="d-flex align-items-center gap-3 min-w-0">
-                                    <div class="owner-profile-avatar" id="ownerProfileAvatar">{{ $ownerProfile['initials'] }}</div>
+                                    <div class="owner-profile-avatar" id="ownerProfileAvatar">@if($ownerProfile['photo'])<img src="{{ $ownerProfile['photo'] }}" alt="Foto profil">@else{{ $ownerProfile['initials'] }}@endif</div>
                                     <div class="min-w-0">
                                         <div class="owner-profile-name" id="ownerProfileDisplayName">{{ $ownerProfile['name'] }}</div>
                                         <small class="owner-profile-role">{{ $ownerProfile['role'] }}</small>
@@ -135,6 +135,11 @@
                                 <div class="col-12 col-md-6">
                                     <label for="ownerEmail" class="owner-field-label">Email</label>
                                     <input type="email" id="ownerEmail" class="form-control owner-field-input" value="{{ $ownerProfile['email'] }}">
+                                </div>
+
+                                <div class="col-12 col-md-6 d-none" id="ownerEmailPasswordWrap">
+                                    <label for="ownerEmailCurrentPassword" class="owner-field-label">Kata sandi saat ini untuk mengubah email</label>
+                                    <input type="password" id="ownerEmailCurrentPassword" class="form-control owner-field-input" autocomplete="current-password">
                                 </div>
 
                                 <div class="col-12 col-md-6">
@@ -341,6 +346,10 @@
                                     <label for="confirmPassword" class="owner-field-label">Konfirmasi kata sandi</label>
                                     <input type="password" id="confirmPassword" class="form-control owner-field-input" placeholder="Ulangi kata sandi baru">
                                 </div>
+                            </div>
+
+                            <div class="d-flex justify-content-end mb-3">
+                                <button type="button" class="btn-owner-outline" id="changePasswordBtn">Perbarui kata sandi</button>
                             </div>
 
                             <div class="owner-settings-toggle-list">

@@ -5,10 +5,33 @@ namespace App\Http\Controllers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class OwnerOrderController extends Controller
 {
+    public function ownerIndex(Request $request): JsonResponse
+    {
+        $data = $request->validate(['page' => ['sometimes', 'integer', 'min:1'], 'per_page' => ['sometimes', 'integer', 'between:1,100']]);
+        $cafeIds = DB::table('cafes')->where('owner_id', $request->user()->id)->whereNull('deleted_at')->pluck('id');
+        $query = DB::table('orders as o')->join('cafes as c', 'c.id', '=', 'o.cafe_id')->whereIn('o.cafe_id', $cafeIds);
+        $total = (clone $query)->count();
+        $page = $data['page'] ?? 1;
+        $perPage = $data['per_page'] ?? 100;
+        $rows = $query->orderByDesc('o.id')->offset(($page - 1) * $perPage)->limit($perPage)->get(['o.*', 'c.name as cafe_name']);
+        $itemsByOrder = DB::table('order_items')->whereIn('order_id', $rows->pluck('id'))->orderBy('id')->get(['order_id', 'item_name', 'quantity', 'note'])->groupBy('order_id');
+        $items = $rows->map(fn ($order) => [
+            'public_id' => $order->public_id, 'order_code' => $order->order_code, 'cafe_name' => $order->cafe_name,
+            'customer_name' => $order->customer_name ?: 'Pelanggan', 'order_type' => $order->order_type,
+            'table_number' => $order->table_number, 'customer_note' => $order->customer_note,
+            'source' => $order->source ?? 'app', 'payment_method' => $order->payment_method ?? 'cash',
+            'payment_status' => $order->payment_status ?? 'unpaid', 'total_amount' => (int) $order->total_amount,
+            'status' => $order->status, 'cancel_reason' => $order->cancel_reason, 'created_at' => $order->created_at,
+            'items' => ($itemsByOrder[$order->id] ?? collect())->map(fn ($item) => ['name' => $item->item_name, 'quantity' => (int) $item->quantity, 'note' => $item->note])->values()->all(),
+        ])->all();
+        return $this->success(['items' => $items, 'meta' => ['total' => $total, 'page' => $page, 'per_page' => $perPage]]);
+    }
+
     public function index(Request $request, string $cafePublicId): JsonResponse
     {
         $data = $request->validate(['status' => ['sometimes', Rule::in(['all', 'waiting_confirmation', 'processing', 'ready', 'completed', 'cancelled'])], 'order_type' => ['sometimes', Rule::in(['dine_in', 'takeaway'])], 'from' => ['sometimes', 'date'], 'to' => ['sometimes', 'date', 'after_or_equal:from'], 'since' => ['sometimes', 'date'], 'q' => ['sometimes', 'string', 'max:100'], 'page' => ['sometimes', 'integer', 'min:1'], 'per_page' => ['sometimes', 'integer', 'between:1,100']]);
@@ -35,7 +58,7 @@ class OwnerOrderController extends Controller
         $result = DB::transaction(function () use ($request, $publicId, $data): ?object {
             $order = DB::table('orders as o')->join('cafes as c', 'c.id', '=', 'o.cafe_id')->where('o.public_id', $publicId)->where('c.owner_id', $request->user()->id)->lockForUpdate()->first(['o.*']);
             if (!$order) return null;
-            $allowed = ['waiting_confirmation' => ['processing', 'cancelled'], 'processing' => ['completed', 'cancelled']];
+            $allowed = ['waiting_confirmation' => ['processing', 'cancelled'], 'processing' => ['completed', 'cancelled'], 'ready' => ['completed', 'cancelled']];
             if (!in_array($data['status'], $allowed[$order->status] ?? [], true)) return (object) ['conflict' => true];
             if ($data['status'] === 'completed' && ($order->payment_status ?? 'unpaid') !== 'paid') return (object) ['unpaid' => true];
             $changes = ['status' => $data['status'], 'updated_at' => now()];
@@ -70,11 +93,22 @@ class OwnerOrderController extends Controller
         if ($cafeId && $cafes->isEmpty()) return $this->error('NOT_FOUND', 'Kafe tidak ditemukan.', 404);
         $ids = $cafes->pluck('id');
         $stats = DB::table('orders')->whereIn('cafe_id', $ids)->selectRaw("COUNT(*) AS total_orders, SUM(status = 'completed') AS completed_orders, SUM(status IN ('pending_payment','waiting_confirmation','processing','ready')) AS active_orders, SUM(CASE WHEN payment_status = 'paid' THEN total_amount ELSE 0 END) AS paid_revenue")->first();
-        return $this->success(['cafes' => $cafes->map(fn ($c) => ['public_id' => $c->public_id, 'name' => $c->name])->all(), 'orders' => ['total' => (int) $stats->total_orders, 'completed' => (int) $stats->completed_orders, 'active' => (int) $stats->active_orders], 'paid_revenue' => (int) ($stats->paid_revenue ?? 0)]);
+        $today = DB::table('orders')->whereIn('cafe_id', $ids)->selectRaw("SUM(status = 'waiting_confirmation') AS pending, SUM(status IN ('processing','ready')) AS processing, SUM(status = 'completed' AND completed_at >= ?) AS completed, SUM(CASE WHEN payment_status = 'paid' AND paid_at >= ? THEN total_amount ELSE 0 END) AS revenue", [now()->startOfDay(), now()->startOfDay()])->first();
+        return $this->success(['cafes' => $cafes->map(fn ($c) => ['public_id' => $c->public_id, 'name' => $c->name])->all(), 'orders' => ['total' => (int) $stats->total_orders, 'completed' => (int) $stats->completed_orders, 'active' => (int) $stats->active_orders], 'paid_revenue' => (int) ($stats->paid_revenue ?? 0), 'today' => ['pending' => (int) ($today->pending ?? 0), 'processing' => (int) ($today->processing ?? 0), 'completed' => (int) ($today->completed ?? 0), 'revenue' => (int) ($today->revenue ?? 0)]]);
     }
 
     private function payload(object $order): array
     {
         return ['public_id' => $order->public_id, 'order_code' => $order->order_code, 'customer_name' => $order->customer_name, 'order_type' => $order->order_type, 'status' => $order->status, 'payment_status' => $order->payment_status ?? 'unpaid', 'total_amount' => (int) $order->total_amount, 'created_at' => $order->created_at];
+    }
+
+    private function success(mixed $data): JsonResponse
+    {
+        return response()->json(['success' => true, 'data' => $data, 'request_id' => (string) Str::uuid()]);
+    }
+
+    private function error(string $code, string $message, int $status): JsonResponse
+    {
+        return response()->json(['success' => false, 'error' => ['code' => $code, 'message' => $message, 'details' => []], 'request_id' => (string) Str::uuid()], $status);
     }
 }

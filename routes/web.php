@@ -179,10 +179,15 @@ Route::get('/cafes/{slug}', function (string $slug) {
         'lng' => $c->longitude ?? 104.0529,
     ];
 
-    $gallery = collect(range(1, 6))->map(fn ($n) => [
-        'src' => file_exists(public_path("images/cafes/{$cafeData['slug']}-{$n}.jpg")) ? asset("images/cafes/{$cafeData['slug']}-{$n}.jpg") : null,
-        'bg' => ['#6b4a35', '#8a6a55', '#a3845f', '#7d5a42', '#9a7b62', '#6f4f3a'][$n - 1],
-    ])->all();
+    $gallery = DB::table('cafe_photos')->where('cafe_id', $c->id)
+        ->orderByDesc('is_cover')->orderBy('id')->get(['path as src'])
+        ->map(fn ($photo, $index) => [
+            'src' => $photo->src,
+            'bg' => ['#6b4a35', '#8a6a55', '#a3845f', '#7d5a42', '#9a7b62', '#6f4f3a'][$index % 6],
+        ])->all();
+    if ($gallery === []) {
+        $gallery = [['src' => null, 'bg' => '#6b4a35']];
+    }
 
     return view('dashboard', [
         'cafe' => $cafeData,

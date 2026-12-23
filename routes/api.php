@@ -77,6 +77,8 @@ Route::middleware(['auth:sanctum', 'throttle:300,1'])->group(function (): void {
     Route::delete('/v1/me/devices/{deviceId}', [UserFeaturesController::class, 'deleteDevice'])->where('deviceId', '[A-Za-z0-9._:-]{1,64}');
     Route::get('/v1/me/notification-preferences', [UserFeaturesController::class, 'notificationPreferences']);
     Route::put('/v1/me/notification-preferences', [UserFeaturesController::class, 'updateNotificationPreferences']);
+    Route::get('/v1/me/security-settings', [UserFeaturesController::class, 'securitySettings']);
+    Route::put('/v1/me/security-settings', [UserFeaturesController::class, 'updateSecuritySettings']);
     Route::get('/v1/me/privacy', [UserFeaturesController::class, 'privacy']);
     Route::put('/v1/me/privacy', [UserFeaturesController::class, 'updatePrivacy']);
     Route::post('/v1/me/events', [UserFeaturesController::class, 'storeEvents'])->middleware('throttle:60,1');
@@ -181,10 +183,13 @@ Route::middleware(['auth:sanctum', 'cafe_owner', 'throttle:300,1'])->prefix('/v1
     Route::put('/cafes/{cafeId}/tags', [OwnerPanelController::class, 'updateTags'])->whereUuid('cafeId');
     Route::put('/cafes/{cafeId}/visibility', [OwnerPanelController::class, 'visibility'])->whereUuid('cafeId');
     Route::get('/cafes/{cafeId}/orders', [OwnerOrderController::class, 'index'])->whereUuid('cafeId');
+    Route::get('/orders', [OwnerOrderController::class, 'ownerIndex']);
     Route::patch('/orders/{publicId}/status', [OwnerOrderController::class, 'updateStatus'])->whereUuid('publicId');
     Route::get('/dashboard/summary', [OwnerOrderController::class, 'dashboard']);
     Route::get('/cafes/{cafeId}/beans', [BeanController::class, 'cafeInventory'])->whereUuid('cafeId');
+    Route::post('/cafes/{cafeId}/beans', [BeanController::class, 'ownerCreate'])->whereUuid('cafeId');
     Route::put('/cafes/{cafeId}/beans', [BeanController::class, 'updateCafeInventory'])->whereUuid('cafeId');
+    Route::post('/bean-options/{type}', [BeanController::class, 'createOwnerMasterOption'])->where('type', 'processes|roast-levels|flavor-notes');
     Route::get('/cafes/{cafeId}/vouchers', [OwnerVoucherController::class, 'index'])->whereNumber('cafeId');
     Route::post('/cafes/{cafeId}/vouchers', [OwnerVoucherController::class, 'store'])->whereNumber('cafeId');
     Route::patch('/vouchers/{voucherId}', [OwnerVoucherController::class, 'update'])->whereNumber('voucherId');

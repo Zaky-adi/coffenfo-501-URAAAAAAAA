@@ -225,7 +225,7 @@ class CafeManagementController extends Controller
             $columns['is_active'] = $data['status'] === 'active';
         }
         if ($creating) {
-            $columns += ['public_id' => (string) Str::uuid(), 'owner_id' => $admin ? null : $request->user()->id, 'city' => 'Batam', 'price_range' => 'mid', 'status' => $admin ? ($data['status'] ?? 'active') : 'pending', 'is_active' => $admin && ($data['status'] ?? 'active') === 'active', 'avg_rating' => 0, 'review_count' => 0, 'created_at' => now()];
+            $columns += ['public_id' => (string) Str::uuid(), 'owner_id' => $admin ? null : $request->user()->id, 'city' => 'Batam', 'price_range' => 'mid', 'status' => $admin ? ($data['status'] ?? 'active') : 'active', 'is_active' => !$admin || ($data['status'] ?? 'active') === 'active', 'avg_rating' => 0, 'review_count' => 0, 'created_at' => now()];
             $columns['slug'] ??= Str::slug($data['name']) . '-' . Str::lower(Str::random(6));
         }
         $columns['updated_at'] = now();

@@ -60,6 +60,9 @@ class ProfileController extends Controller
         if (array_key_exists('username', $data)) {
             $updates['username'] = $data['username'];
         }
+        if (array_key_exists('phone', $data)) {
+            $updates['phone'] = $data['phone'];
+        }
         $emailChanged = isset($data['email']) && strcasecmp($data['email'], $user->email) !== 0;
         if ($emailChanged) {
             if (!Hash::check($data['current_password'], $user->password)) {

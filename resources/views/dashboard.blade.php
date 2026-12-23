@@ -322,7 +322,7 @@
         }
         function renderCoffeeProfile(cafe) {
             const rows = [
-                ['Jenis Beans', cafe.beans], ['Spesies', cafe.species],
+                ['Jenis Beans', cafe.beans], ['Asal beans', cafe.species],
                 ['Tingkat Roasting', cafe.roast_levels], ['Metode Seduh', cafe.brew_methods],
                 ['Cita rasa', cafe.coffee_note]
             ];
@@ -400,6 +400,23 @@
                 }));
             }
             const reviewList = document.querySelector('#ulasan');
+            const photoLightbox = document.createElement('div'); photoLightbox.className = 'rv-photo-lightbox'; photoLightbox.hidden = true;
+            photoLightbox.setAttribute('role', 'dialog'); photoLightbox.setAttribute('aria-modal', 'true'); photoLightbox.setAttribute('aria-label', 'Foto review');
+            const lightboxImage = document.createElement('img'); lightboxImage.alt = '';
+            const closeLightbox = document.createElement('button'); closeLightbox.type = 'button'; closeLightbox.className = 'rv-photo-close'; closeLightbox.setAttribute('aria-label', 'Tutup foto'); closeLightbox.textContent = '×';
+            photoLightbox.append(lightboxImage, closeLightbox); document.body.append(photoLightbox);
+            const hidePhotoLightbox = () => { photoLightbox.hidden = true; lightboxImage.removeAttribute('src'); };
+            reviewList.addEventListener('click', event => {
+                const photoButton = event.target.closest('[data-review-photo]');
+                if (!photoButton) return;
+                lightboxImage.src = photoButton.dataset.reviewPhoto;
+                lightboxImage.alt = photoButton.dataset.reviewPhotoAlt || 'Foto review';
+                photoLightbox.hidden = false;
+                closeLightbox.focus();
+            });
+            closeLightbox.addEventListener('click', hidePhotoLightbox);
+            photoLightbox.addEventListener('click', event => { if (event.target === photoLightbox) hidePhotoLightbox(); });
+            document.addEventListener('keydown', event => { if (event.key === 'Escape' && !photoLightbox.hidden) hidePhotoLightbox(); });
             const summaryBox = reviewList.querySelector('.rv-sum');
             summaryBox.querySelector('.big').textContent = Number(summary.avg_rating).toFixed(1);
             summaryBox.querySelector('small').textContent = `Dari ${summary.total_reviews} ulasan pecinta kopi`;
@@ -415,7 +432,22 @@
                 const date = document.createElement('small'); date.textContent = safeDate(review.created_at); who.append(strong, date);
                 const rating = document.createElement('span'); rating.className = 'sc'; rating.textContent = `★ ${Number(review.rating).toFixed(1)}`;
                 const comment = document.createElement('p'); comment.textContent = review.comment || '';
-                row.append(avatar, who, rating, comment); reviewList.insertBefore(row, allLink);
+                row.append(avatar, who, rating, comment);
+                const photoUrls = (review.photos || []).map(value => {
+                    try { const url = new URL(value, location.origin); return ['http:', 'https:'].includes(url.protocol) ? url.href : ''; }
+                    catch (_) { return ''; }
+                }).filter(Boolean);
+                if (photoUrls.length) {
+                    const photos = document.createElement('div'); photos.className = 'rv-photos';
+                    photoUrls.forEach((url, index) => {
+                        const link = document.createElement('button'); link.type = 'button'; link.dataset.reviewPhoto = url;
+                        link.dataset.reviewPhotoAlt = `Foto review ${index + 1}`; link.setAttribute('aria-label', `Lihat foto review ${index + 1}`);
+                        const img = document.createElement('img'); img.src = url; img.alt = `Foto review ${index + 1}`; img.loading = 'lazy';
+                        link.append(img); photos.append(link);
+                    });
+                    row.append(photos);
+                }
+                reviewList.insertBefore(row, allLink);
             });
         } catch (_) {
             // Biarkan data hasil render server terlihat jika API tidak tersedia.

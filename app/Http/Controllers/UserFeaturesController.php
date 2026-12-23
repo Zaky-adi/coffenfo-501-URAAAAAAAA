@@ -100,6 +100,22 @@ class UserFeaturesController extends Controller
         return $this->notificationPreferences($request);
     }
 
+    public function securitySettings(Request $request): JsonResponse
+    {
+        $enabled = DB::table('user_security_settings')->where('user_id', $request->user()->id)->value('new_device_alert');
+        return $this->success(['new_device_alert' => $enabled === null || (bool) $enabled]);
+    }
+
+    public function updateSecuritySettings(Request $request): JsonResponse
+    {
+        $data = $request->validate(['new_device_alert' => ['required', 'boolean']]);
+        DB::table('user_security_settings')->updateOrInsert(
+            ['user_id' => $request->user()->id],
+            ['new_device_alert' => $data['new_device_alert'], 'updated_at' => now(), 'created_at' => now()],
+        );
+        return $this->securitySettings($request);
+    }
+
     private function notificationCategories(string $role): array
     {
         return match ($role) {

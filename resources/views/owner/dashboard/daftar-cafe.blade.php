@@ -118,7 +118,7 @@
 
                         <section class="onboarding-section">
                             <button type="submit" class="btn-owner-green w-100" id="create-cafe-submit"><i class="bi bi-check-lg"></i> Daftarkan Kafe</button>
-                            <p class="text-muted small text-center mt-3 mb-0">Kafe berstatus menunggu verifikasi admin sebelum tampil di katalog.</p>
+                            <p class="text-muted small text-center mt-3 mb-0">Kafe langsung aktif dan tampil di katalog setelah didaftarkan.</p>
                         </section>
                     </form>
                 </div>
@@ -249,7 +249,7 @@
                 try { await api(`/api/v1/owner/cafes/${cafe.public_id}/beans`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ beans: inventory }) }); }
                 catch (error) { showMessage(`Kafe berhasil didaftarkan, tetapi inventaris beans belum tersimpan: ${error.message}. Lanjutkan pengaturannya dari dashboard.`, 'warning'); setTimeout(() => { window.location.href = @json(route('owner.dashboard')); }, 1800); return; }
             }
-            showMessage('Kafe berhasil didaftarkan dan sedang menunggu verifikasi admin. Mengalihkan ke dashboard...', 'success');
+            showMessage('Kafe berhasil didaftarkan dan sudah aktif di katalog. Mengalihkan ke dashboard...', 'success');
             setTimeout(() => { window.location.href = @json(route('owner.dashboard')); }, 1400);
         } catch (error) {
             if (createdCafe) {

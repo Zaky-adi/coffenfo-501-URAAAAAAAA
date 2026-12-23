@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -77,7 +78,7 @@ class BeanController extends Controller
 
     public function updateCafeInventory(Request $request, string $cafePublicId): JsonResponse
     {
-        $data = $request->validate(['beans' => ['required', 'array', 'max:100'], 'beans.*.public_id' => ['required', 'uuid', 'distinct', 'exists:beans,public_id'], 'beans.*.stock_status' => ['required', Rule::in(['available', 'low', 'out'])], 'beans.*.sort_order' => ['sometimes', 'integer', 'between:0,65535']]);
+        $data = $request->validate(['beans' => ['present', 'array', 'max:100'], 'beans.*.public_id' => ['required', 'uuid', 'distinct', 'exists:beans,public_id'], 'beans.*.stock_status' => ['required', Rule::in(['available', 'low', 'out'])], 'beans.*.sort_order' => ['sometimes', 'integer', 'between:0,65535']]);
         $cafe = DB::table('cafes')->where('public_id', $cafePublicId)->where('owner_id', $request->user()->id)->first();
         if (!$cafe) return $this->error('NOT_FOUND', 'Kafe tidak ditemukan.', 404);
         $beanIds = DB::table('beans')->whereIn('public_id', array_column($data['beans'], 'public_id'))->where(fn ($q) => $q->where('status', 'active')->orWhere('created_by_cafe_id', $cafe->id))->pluck('id', 'public_id');
@@ -95,6 +96,56 @@ class BeanController extends Controller
         return $this->cafeInventory($request, $cafePublicId);
     }
 
+    public function ownerCreate(Request $request, string $cafePublicId): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:120'],
+            'origin' => ['required', 'string', 'min:2', 'max:120'],
+            'bean_type_id' => ['required', 'integer', 'exists:bean_types,id'],
+            'process_id' => ['required', 'integer', 'exists:bean_processes,id'],
+            'roast_level_id' => ['required', 'integer', 'exists:roast_levels,id'],
+            'flavor_note_ids' => ['sometimes', 'array', 'max:10'],
+            'flavor_note_ids.*' => ['integer', 'distinct', 'exists:flavor_notes,id'],
+        ]);
+        $cafe = DB::table('cafes')->where('public_id', $cafePublicId)->where('owner_id', $request->user()->id)->whereNull('deleted_at')->first();
+        if (!$cafe) return $this->error('NOT_FOUND', 'Kafe tidak ditemukan.', 404);
+        if (DB::table('beans')->where('name', $data['name'])->where('origin', $data['origin'])->exists()) return $this->error('BEAN_ALREADY_EXISTS', 'Beans dengan nama dan asal tersebut sudah terdaftar.', 409);
+
+        $publicId = (string) Str::uuid();
+        DB::transaction(function () use ($request, $data, $cafe, $publicId): void {
+            $beanId = DB::table('beans')->insertGetId([
+                'public_id' => $publicId, 'name' => $data['name'], 'origin' => $data['origin'],
+                'bean_type_id' => $data['bean_type_id'], 'process_id' => $data['process_id'],
+                'roast_level_id' => $data['roast_level_id'], 'status' => 'active',
+                'created_by_cafe_id' => $cafe->id, 'created_by_user_id' => $request->user()->id,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            foreach ($data['flavor_note_ids'] ?? [] as $flavorId) DB::table('bean_flavor_notes')->insert(['bean_id' => $beanId, 'flavor_note_id' => $flavorId]);
+            DB::table('cafe_beans')->insert(['cafe_id' => $cafe->id, 'bean_id' => $beanId, 'stock_status' => 'available', 'sort_order' => 0, 'created_at' => now(), 'updated_at' => now()]);
+            DB::statement('CALL sp_refresh_cafe_bean_cache(?)', [$cafe->id]);
+            $this->audit($request, 'bean.owner_propose', (string) $beanId, ['name' => $data['name'], 'cafe_public_id' => $cafe->public_id]);
+        });
+
+        return response()->json(['success' => true, 'data' => ['public_id' => $publicId, 'cafe_public_id' => $cafePublicId, 'status' => 'active', 'message' => 'Beans berhasil ditambahkan dan langsung aktif.'], 'request_id' => (string) Str::uuid()], 201);
+    }
+
+    public function createOwnerMasterOption(Request $request, string $type): JsonResponse
+    {
+        $tables = ['processes' => 'bean_processes', 'roast-levels' => 'roast_levels', 'flavor-notes' => 'flavor_notes'];
+        if (!isset($tables[$type])) return $this->error('NOT_FOUND', 'Jenis pilihan tidak ditemukan.', 404);
+        $table = $tables[$type];
+        $data = $request->validate(['name' => ['required', 'string', 'min:2', 'max:60', Rule::unique($table, 'name')]]);
+        $slug = Str::slug($data['name']);
+        if ($slug === '' || DB::table($table)->where('slug', $slug)->exists()) return $this->error('OPTION_ALREADY_EXISTS', 'Pilihan dengan nama tersebut sudah ada.', 409);
+        $sortOrder = (int) DB::table($table)->max('sort_order') + 1;
+        $row = ['name' => $data['name'], 'slug' => $slug, 'sort_order' => $sortOrder, 'is_active' => true];
+        if (Schema::hasColumn($table, 'created_at')) $row['created_at'] = now();
+        if (Schema::hasColumn($table, 'updated_at')) $row['updated_at'] = now();
+        $id = DB::table($table)->insertGetId($row);
+        $this->audit($request, 'bean.master_option.create', (string) $id, ['type' => $type, 'name' => $data['name']]);
+        return response()->json(['success' => true, 'data' => ['id' => $id, 'name' => $data['name'], 'type' => $type], 'request_id' => (string) Str::uuid()], 201);
+    }
+
     private function audit(Request $request, string $action, string $id, array $metadata): void
     {
         DB::table('audit_logs')->insert(['actor_user_id' => $request->user()->id, 'actor_role' => $request->user()->role, 'action' => $action, 'entity_type' => 'bean', 'entity_id' => $id, 'ip_address' => $request->ip(), 'user_agent' => substr((string) $request->userAgent(), 0, 255), 'metadata' => json_encode($metadata, JSON_THROW_ON_ERROR), 'created_at' => now()]);
@@ -103,5 +154,10 @@ class BeanController extends Controller
     private function success(mixed $data): JsonResponse
     {
         return response()->json(['success' => true, 'data' => $data, 'request_id' => (string) Str::uuid()]);
+    }
+
+    private function error(string $code, string $message, int $status): JsonResponse
+    {
+        return response()->json(['success' => false, 'error' => ['code' => $code, 'message' => $message], 'request_id' => (string) Str::uuid()], $status);
     }
 }

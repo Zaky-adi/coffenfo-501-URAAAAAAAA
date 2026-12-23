@@ -54,9 +54,9 @@
                 </div>
             </div>
 
-            {{-- 4 KPI STAT CARDS --}}
+            {{-- KPI STAT CARDS --}}
             <div class="row g-3 g-xl-4 mb-4">
-                <div class="col-12 col-sm-6 col-xl-3">
+                <div class="col-12 col-sm-6 col-xl">
                     <article class="owner-stat-card">
                         <div class="owner-stat-top">
                             <span class="owner-stat-label">Total Review</span>
@@ -65,11 +65,11 @@
                             </span>
                         </div>
                         <div class="owner-stat-value" id="statTotalReview">{{ $summaryStats['total'] }}</div>
-                        <div class="owner-stat-note is-positive">+9 minggu ini</div>
+                        <div class="owner-stat-note is-positive" id="statReviewsThisWeek">{{ $summaryStats['this_week'] }} review minggu ini</div>
                     </article>
                 </div>
 
-                <div class="col-12 col-sm-6 col-xl-3">
+                <div class="col-12 col-sm-6 col-xl">
                     <article class="owner-stat-card">
                         <div class="owner-stat-top">
                             <span class="owner-stat-label">Rating Rata-rata</span>
@@ -77,12 +77,12 @@
                                 <i class="bi bi-star"></i>
                             </span>
                         </div>
-                        <div class="owner-stat-value">{{ $summaryStats['avg_rating'] }}</div>
-                        <div class="owner-stat-note is-muted">Dari {{ $summaryStats['total'] }} ulasan</div>
+                        <div class="owner-stat-value" id="statAverageRating">{{ $summaryStats['avg_rating'] }}</div>
+                        <div class="owner-stat-note is-muted" id="statAverageTotal">Dari {{ $summaryStats['total'] }} ulasan</div>
                     </article>
                 </div>
 
-                <div class="col-12 col-sm-6 col-xl-3">
+                <div class="col-12 col-sm-6 col-xl">
                     <article class="owner-stat-card">
                         <div class="owner-stat-top">
                             <span class="owner-stat-label">Belum Dibalas</span>
@@ -95,7 +95,7 @@
                     </article>
                 </div>
 
-                <div class="col-12 col-sm-6 col-xl-3">
+                <div class="col-12 col-sm-6 col-xl">
                     <article class="owner-stat-card">
                         <div class="owner-stat-top">
                             <span class="owner-stat-label">Dilaporkan ke Admin</span>
@@ -105,6 +105,18 @@
                         </div>
                         <div class="owner-stat-value" id="statReported">{{ $summaryStats['reported'] }}</div>
                         <div class="owner-stat-note is-danger">Menunggu peninjauan</div>
+                    </article>
+                </div>
+                <div class="col-12 col-sm-6 col-xl">
+                    <article class="owner-stat-card">
+                        <div class="owner-stat-top">
+                            <span class="owner-stat-label">Kafe Dimiliki</span>
+                            <span class="owner-stat-icon icon-amber">
+                                <i class="bi bi-shop"></i>
+                            </span>
+                        </div>
+                        <div class="owner-stat-value" id="statOwnedCafes">{{ $summaryStats['cafes'] }}</div>
+                        <div class="owner-stat-note is-muted">Total kafe terdaftar</div>
                     </article>
                 </div>
             </div>
@@ -161,16 +173,16 @@
                         </div>
 
                         <div class="owner-rating-hero">
-                            <div class="owner-rating-big">{{ $summaryStats['avg_rating'] }}</div>
+                            <div class="owner-rating-big" id="reviewAvgRating">{{ $summaryStats['avg_rating'] }}</div>
                             <div>
-                                <div class="owner-review-stars mb-1" aria-label="4.7 dari 5 bintang">
+                                <div class="owner-review-stars mb-1" id="reviewRatingStars" aria-label="{{ $summaryStats['avg_rating'] }} dari 5 bintang">
                                     <i class="bi bi-star-fill"></i>
                                     <i class="bi bi-star-fill"></i>
                                     <i class="bi bi-star-fill"></i>
                                     <i class="bi bi-star-fill"></i>
                                     <i class="bi bi-star-half"></i>
                                 </div>
-                                <small class="owner-rating-total">Dari {{ $summaryStats['total'] }} ulasan</small>
+                                <small class="owner-rating-total" id="reviewRatingTotal">Dari {{ $summaryStats['total'] }} ulasan</small>
                             </div>
                         </div>
 
@@ -179,9 +191,9 @@
                                 <div class="owner-rating-bar-row">
                                     <span class="owner-rating-star-label">{{ $bar['star'] }}<i class="bi bi-star-fill"></i></span>
                                     <div class="owner-rating-track">
-                                        <div class="owner-rating-fill" style="width: {{ $bar['percent'] }}%;"></div>
+                                        <div class="owner-rating-fill" id="ratingBarFill{{ $bar['star'] }}" style="width: {{ $bar['percent'] }}%;"></div>
                                     </div>
-                                    <span class="owner-rating-count">{{ $bar['count'] }}</span>
+                                    <span class="owner-rating-count" id="ratingBarCount{{ $bar['star'] }}">{{ $bar['count'] }}</span>
                                 </div>
                             @endforeach
                         </div>

@@ -77,7 +77,7 @@ class VisitController extends Controller
         return DB::table('cafe_visit_qrs as q')
             ->join('cafes as c', 'c.id', '=', 'q.cafe_id')
             ->where('q.qr_token', $token)->where('q.is_active', true)
-            ->where('c.status', 'active')->where('c.is_visible', true)->whereNull('c.deleted_at')
+            ->where('c.status', 'active')->whereNull('c.deleted_at')
             ->first(['c.id', 'c.public_id', 'c.slug', 'c.name']);
     }
 

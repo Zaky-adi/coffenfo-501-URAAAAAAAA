@@ -146,6 +146,7 @@
                                     <input type="checkbox" class="owner-checkbox" id="beansCheckAll" aria-label="Pilih semua beans">
                                 </th>
                                 <th>Nama Beans</th>
+                                <th>Kafe</th>
                                 <th>Asal</th>
                                 <th>Proses</th>
                                 <th>Tingkat Roasting</th>
@@ -185,54 +186,85 @@
                 <div class="owner-bean-modal-head">
                     <div>
                         <h4 id="addBeanTitle">Tambahkan Beans</h4>
-                        <p>Tambahkan Data Beans Coffe</p>
+                        <p>Beans baru langsung aktif dan tampil di profil kafe.</p>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <small id="addBeanStatus" class="text-success-emphasis d-block mb-3" role="status" aria-live="polite" hidden></small>
+
+                <div class="owner-bean-form-group">
+                    <label for="addBeanCafe">Kafe</label>
+                    <select id="addBeanCafe" class="form-select owner-field-input" required>
+                        @foreach($cafes as $cafe)
+                            <option value="{{ $cafe->public_id }}">{{ $cafe->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="owner-bean-form-group">
+                    <label for="addBeanType">Jenis beans</label>
+                    <select id="addBeanType" class="form-select owner-field-input" required>
+                        @foreach($beanTypes as $type)
+                            <option value="{{ $type->id }}">{{ $type->name }}</option>
+                        @endforeach
+                    </select>
                 </div>
 
                 <div class="owner-bean-form-group">
                     <label for="addBeanName">Nama Beans</label>
                     <div class="owner-counted-input">
-                        <input type="text" id="addBeanName" maxlength="500" placeholder="Contoh: Gayo Wine Process" required>
-                        <span class="char-counter" data-counter-for="addBeanName">0 / 500</span>
+                        <input type="text" id="addBeanName" maxlength="120" placeholder="Contoh: Gayo Wine Process" required>
+                        <span class="char-counter" data-counter-for="addBeanName">0 / 120</span>
                     </div>
                 </div>
 
                 <div class="owner-bean-form-group">
                     <label for="addBeanOrigin">Asal</label>
                     <div class="owner-counted-input">
-                        <input type="text" id="addBeanOrigin" maxlength="500" placeholder="Contoh: Gayo, Aceh" required>
-                        <span class="char-counter" data-counter-for="addBeanOrigin">0 / 500</span>
+                        <input type="text" id="addBeanOrigin" maxlength="120" placeholder="Contoh: Gayo, Aceh" required>
+                        <span class="char-counter" data-counter-for="addBeanOrigin">0 / 120</span>
                     </div>
                 </div>
 
                 <div class="owner-bean-form-group">
-                    <label>Proses</label>
+                    <div class="owner-bean-option-heading"><label>Proses</label><button type="button" class="owner-bean-option-add" data-add-bean-option="processes" aria-label="Tambah proses" title="Tambah proses"><i class="bi bi-plus-lg"></i></button></div>
                     <div class="owner-choice-pills owner-choice-5" data-single-group="addProcess">
-                        @foreach (['Natural', 'Washed', 'Honey', 'Anaerobic', 'Lainnya'] as $index => $process)
-                            <button type="button" class="owner-choice-pill {{ $index === 0 ? 'active' : '' }}" data-value="{{ $process }}">{{ $process }}</button>
+                        @foreach ($beanProcesses as $index => $process)
+                            <button type="button" class="owner-choice-pill {{ $index === 0 ? 'active' : '' }}" data-id="{{ $process->id }}" data-value="{{ $process->name }}">{{ $process->name }}</button>
                         @endforeach
                     </div>
                 </div>
 
                 <div class="owner-bean-form-group">
-                    <label>Tingkat roasting</label>
+                    <div class="owner-bean-option-heading"><label>Tingkat roasting</label><button type="button" class="owner-bean-option-add" data-add-bean-option="roast-levels" aria-label="Tambah tingkat roasting" title="Tambah tingkat roasting"><i class="bi bi-plus-lg"></i></button></div>
                     <div class="owner-choice-pills owner-choice-3" data-single-group="addRoast">
-                        @foreach (['Light', 'Medium', 'Dark'] as $index => $roast)
-                            <button type="button" class="owner-choice-pill {{ $index === 1 ? 'active' : '' }}" data-value="{{ $roast }}">{{ $roast }}</button>
+                        @foreach ($roastLevels as $index => $roast)
+                            <button type="button" class="owner-choice-pill {{ $index === 1 ? 'active' : '' }}" data-id="{{ $roast->id }}" data-value="{{ $roast->name }}">{{ $roast->name }}</button>
                         @endforeach
                     </div>
                 </div>
 
                 <div class="owner-bean-form-group">
-                    <label>Cita rasa</label>
+                    <div class="owner-bean-option-heading"><label>Cita rasa</label><button type="button" class="owner-bean-option-add" data-add-bean-option="flavor-notes" aria-label="Tambah cita rasa" title="Tambah cita rasa"><i class="bi bi-plus-lg"></i></button></div>
                     <div class="owner-choice-pills owner-choice-4" data-multi-group="addFlavor">
-                        @foreach (['Herbal', 'Caramel', 'Spicy', 'Fruity', 'Chocolate', 'Nutty', 'Citrus', 'Floral'] as $flavor)
-                            <button type="button" class="owner-choice-pill" data-value="{{ $flavor }}">{{ $flavor }}</button>
+                        @foreach ($flavorNotes as $flavor)
+                            <button type="button" class="owner-choice-pill" data-id="{{ $flavor->id }}" data-value="{{ $flavor->name }}">{{ $flavor->name }}</button>
                         @endforeach
                     </div>
                 </div>
 
+                <button type="submit" class="btn-owner-espresso">Tambahkan</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="addBeanOptionModal" tabindex="-1" aria-labelledby="addBeanOptionTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered owner-bean-dialog">
+        <div class="modal-content owner-bean-modal">
+            <form id="addBeanOptionForm">
+                <div class="owner-bean-modal-head"><div><h4 id="addBeanOptionTitle">Tambah pilihan</h4><p>Pilihan baru akan tersedia untuk semua kafe.</p></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div>
+                <div class="owner-bean-form-group"><label for="addBeanOptionName">Nama pilihan</label><input type="text" id="addBeanOptionName" class="form-control owner-field-input" required minlength="2" maxlength="60"></div>
                 <button type="submit" class="btn-owner-espresso">Tambahkan</button>
             </form>
         </div>

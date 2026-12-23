@@ -10,6 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     let nextId = beans.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0) + 1;
+    let apiStats = null;
     let activeStockFilter = 'all';
     let currentPage = 1;
     const perPage = 6;
@@ -60,11 +61,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function updateCountersAndStats() {
-        const total = beans.length;
-        const singleCount = beans.filter((b) => b.type !== 'blend').length;
-        const blendCount = total - singleCount;
+        const total = apiStats?.active ?? beans.length;
+        const singleCount = apiStats?.single_origin ?? beans.filter((b) => b.type !== 'blend').length;
+        const blendCount = apiStats?.blend ?? total - singleCount;
         const tersediaCount = beans.filter((b) => b.stock === 'Tersedia').length;
-        const menipisCount = beans.filter((b) => b.stock === 'Menipis').length;
+        const menipisCount = apiStats?.low_stock ?? beans.filter((b) => b.stock === 'Menipis').length;
         const habisCount = beans.filter((b) => b.stock === 'Habis').length;
 
         const elActive = document.getElementById('statActiveBeans');
@@ -132,7 +133,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (pageItems.length === 0) {
             tbody.innerHTML = `
                 <tr>
-                    <td colspan="8" class="text-center py-4 text-muted">
+                    <td colspan="9" class="text-center py-4 text-muted">
                         Tidak ada beans yang sesuai dengan filter saat ini.
                     </td>
                 </tr>
@@ -152,9 +153,10 @@ document.addEventListener('DOMContentLoaded', () => {
                             <td>
                                 <div class="owner-bean-name-cell">
                                     <span class="owner-bean-thumb"><i class="bi bi-cup-hot"></i></span>
-                                    <span class="owner-bean-title">${escapeHtml(item.name)}</span>
+                                    <span><span class="owner-bean-title">${escapeHtml(item.name)}</span>${item.status === 'pending' ? '<small class="d-block text-warning-emphasis">Menunggu moderasi admin</small>' : ''}</span>
                                 </div>
                             </td>
+                            <td>${escapeHtml(item.cafe_name || '-')}</td>
                             <td>${escapeHtml(item.origin)}</td>
                             <td>${escapeHtml(item.process)}</td>
                             <td>
@@ -321,35 +323,130 @@ document.addEventListener('DOMContentLoaded', () => {
         addModal?.show();
     });
 
-    // Submit Add Modal -> Frame 25
-    document.getElementById('addBeanForm')?.addEventListener('submit', (event) => {
+    // Submit bean proposal to the selected cafe.
+    document.getElementById('addBeanForm')?.addEventListener('submit', async (event) => {
         event.preventDefault();
+        const form = event.currentTarget;
         const nameInput = document.getElementById('addBeanName');
         const originInput = document.getElementById('addBeanOrigin');
         const name = nameInput?.value.trim() || '';
         const origin = originInput?.value.trim() || '';
         if (!name || !origin) return;
+        const process = document.querySelector('[data-single-group="addProcess"] .active');
+        const roast = document.querySelector('[data-single-group="addRoast"] .active');
+        const submit = event.currentTarget.querySelector('[type="submit"]');
+        submit.disabled = true;
+        try {
+            const response = await fetch(`/api/v1/owner/cafes/${document.getElementById('addBeanCafe').value}/beans`, {
+                method: 'POST', credentials: 'same-origin',
+                headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '' },
+                body: JSON.stringify({
+                    name, origin,
+                    bean_type_id: Number(document.getElementById('addBeanType').value),
+                    process_id: Number(process?.dataset.id),
+                    roast_level_id: Number(roast?.dataset.id),
+                    flavor_note_ids: Array.from(document.querySelectorAll('[data-multi-group="addFlavor"] .active')).map((button) => Number(button.dataset.id)),
+                }),
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success) {
+                const details = [...Object.values(result.errors || {}).flat(), ...(result.error?.details || []).map((item) => item.message)];
+                throw new Error(details.join('\n') || result.error?.message || result.message || 'Beans gagal ditambahkan.');
+            }
+            const addBeanModalEl = document.getElementById('addBeanModal');
+            addBeanModalEl?.addEventListener('hidden.bs.modal', () => {
+                document.getElementById('openAddBeanModalBtn')?.focus();
+                showSuccessPopup('Beans Ditambahkan', result.data.message || 'Beans berhasil ditambahkan dan langsung aktif.');
+            }, { once: true });
+            addModal?.hide();
+            form.reset();
+            const status = document.getElementById('addBeanStatus');
+            status.textContent = '';
+            status.hidden = true;
+            loadOwnerBeans();
+        } catch (error) {
+            alert(error.message || 'Beans gagal ditambahkan.');
+        } finally {
+            submit.disabled = false;
+        }
+    });
 
-        const isBlend = name.toLowerCase().includes('blend') || origin.toLowerCase().includes('blend');
-        beans.unshift({
-            id: nextId++,
-            name,
-            origin,
-            type: isBlend ? 'blend' : 'single_origin',
-            process: getSingleGroupValue('addProcess', 'Natural'),
-            roast: getSingleGroupValue('addRoast', 'Medium'),
-            flavors: getMultiGroupValues('addFlavor'),
-            stock: 'Tersedia',
-        });
-
-        currentPage = 1;
-        renderTable();
-        addModal?.hide();
-        showSuccessPopup('Berhasil Ditambahkan !', 'Data Beans Berhasil Ditambahkan !');
+    const addOptionModalEl = document.getElementById('addBeanOptionModal');
+    const addOptionModal = addOptionModalEl && window.bootstrap ? new bootstrap.Modal(addOptionModalEl) : null;
+    let addOptionType = null;
+    let addOptionReturnFocus = null;
+    addOptionModalEl?.addEventListener('hidden.bs.modal', () => addOptionReturnFocus?.focus());
+    document.querySelectorAll('[data-add-bean-option]').forEach((button) => button.addEventListener('click', () => {
+        addOptionReturnFocus = button;
+        addOptionType = button.dataset.addBeanOption;
+        document.getElementById('addBeanOptionTitle').textContent = `Tambah ${button.getAttribute('aria-label').replace(/^Tambah /, '').toLowerCase()}`;
+        document.getElementById('addBeanOptionName').value = '';
+        addOptionModal?.show();
+    }));
+    document.getElementById('addBeanOptionForm')?.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const nameInput = document.getElementById('addBeanOptionName');
+        const submit = event.currentTarget.querySelector('[type="submit"]');
+        submit.disabled = true;
+        try {
+            const response = await fetch(`/api/v1/owner/bean-options/${addOptionType}`, {
+                method: 'POST', credentials: 'same-origin',
+                headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '' },
+                body: JSON.stringify({ name: nameInput.value.trim() }),
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success) throw new Error(result.error?.message || 'Pilihan gagal ditambahkan.');
+            const groupName = { processes: 'addProcess', 'roast-levels': 'addRoast', 'flavor-notes': 'addFlavor' }[addOptionType];
+            const group = document.querySelector(`[data-${addOptionType === 'flavor-notes' ? 'multi' : 'single'}-group="${groupName}"]`);
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = `owner-choice-pill${addOptionType === 'flavor-notes' ? ' active' : ''}`;
+            button.dataset.id = result.data.id;
+            button.dataset.value = result.data.name;
+            button.textContent = result.data.name;
+            button.addEventListener('click', () => {
+                if (addOptionType === 'flavor-notes') button.classList.toggle('active');
+                else { group.querySelectorAll('button').forEach((item) => item.classList.remove('active')); button.classList.add('active'); }
+            });
+            group.append(button);
+            if (addOptionType !== 'flavor-notes') {
+                group.querySelectorAll('button').forEach((item) => item.classList.toggle('active', item === button));
+            }
+            addOptionModal?.hide();
+            const status = document.getElementById('addBeanStatus');
+            status.textContent = `${result.data.name} tersimpan dan siap digunakan.`;
+            status.hidden = false;
+        } catch (error) {
+            alert(error.message || 'Pilihan gagal ditambahkan.');
+        } finally {
+            submit.disabled = false;
+        }
     });
 
     // Row actions (Edit / Delete)
-    tbody?.addEventListener('click', (event) => {
+    const apiStock = (stock) => ({ Tersedia: 'available', Menipis: 'low', Habis: 'out' }[stock] || 'available');
+    const displayStock = (stock) => ({ available: 'Tersedia', low: 'Menipis', out: 'Habis' }[stock] || 'Tersedia');
+    async function saveCafeInventory(cafePublicId, items) {
+        const response = await fetch(`/api/v1/owner/cafes/${cafePublicId}/beans`, {
+            method: 'PUT', credentials: 'same-origin',
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '' },
+            body: JSON.stringify({ beans: items.map((item) => ({ public_id: item.public_id, stock_status: apiStock(item.stock), sort_order: item.sort_order || 0 })) }),
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+            const details = [...Object.values(result.errors || {}).flat(), ...(result.error?.details || []).map((item) => item.message)];
+            throw new Error(details.join('\n') || result.error?.message || 'Inventaris beans gagal disimpan.');
+        }
+    }
+
+    document.querySelectorAll('[data-single-group="editProcess"], [data-single-group="editRoast"], [data-multi-group="editFlavor"]').forEach((group) => {
+        const field = group.closest('.owner-bean-form-group');
+        if (field) field.hidden = true;
+    });
+    document.getElementById('editBeanName').readOnly = true;
+    document.getElementById('editBeanOrigin').readOnly = true;
+
+    tbody?.addEventListener('click', async (event) => {
         const btn = event.target.closest('[data-action]');
         if (!btn) return;
         const id = Number(btn.dataset.id);
@@ -374,33 +471,66 @@ document.addEventListener('DOMContentLoaded', () => {
             editModal?.show();
         } else if (action === 'delete') {
             if (!confirm(`Hapus beans "${bean.name}"?`)) return;
-            beans = beans.filter((b) => b.id !== id);
-            renderTable();
+            try {
+                await saveCafeInventory(bean.cafe_public_id, beans.filter((item) => item.cafe_public_id === bean.cafe_public_id && item.id !== id));
+                beans = beans.filter((item) => item.id !== id);
+                renderTable();
+            } catch (error) {
+                alert(error.message);
+            }
         }
     });
 
     // Submit Edit Modal -> Frame 26
-    document.getElementById('editBeanForm')?.addEventListener('submit', (event) => {
+    document.getElementById('editBeanForm')?.addEventListener('submit', async (event) => {
         event.preventDefault();
         const id = Number(document.getElementById('editBeanId')?.value);
         const bean = beans.find((b) => b.id === id);
         if (!bean) return;
 
-        const name = document.getElementById('editBeanName')?.value.trim() || bean.name;
-        const origin = document.getElementById('editBeanOrigin')?.value.trim() || bean.origin;
-
-        bean.name = name;
-        bean.origin = origin;
-        bean.type = (name.toLowerCase().includes('blend') || origin.toLowerCase().includes('blend')) ? 'blend' : 'single_origin';
-        bean.process = getSingleGroupValue('editProcess', bean.process);
-        bean.roast = getSingleGroupValue('editRoast', bean.roast);
-        bean.flavors = getMultiGroupValues('editFlavor');
+        const oldStock = bean.stock;
         bean.stock = getSingleGroupValue('editStock', bean.stock);
-
-        renderTable();
-        editModal?.hide();
-        showSuccessPopup('Perubahan Tersimpan !', 'Data Beans Berhasil Diubah !');
+        try {
+            await saveCafeInventory(bean.cafe_public_id, beans.filter((item) => item.cafe_public_id === bean.cafe_public_id));
+            renderTable();
+            editModal?.hide();
+            showSuccessPopup('Perubahan Tersimpan !', 'Stok beans berhasil diperbarui.');
+        } catch (error) {
+            bean.stock = oldStock;
+            alert(error.message);
+        }
     });
 
     renderTable();
+
+    async function loadOwnerBeans() {
+        const response = await fetch('/api/v1/owner/dashboard', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.error?.message || 'Ringkasan beans gagal dimuat.');
+        apiStats = result.data.bean_summary || { active: 0, single_origin: 0, blend: 0, low_stock: 0 };
+        beans = (result.data.bean_inventory || []).map((item, index) => ({
+            id: index + 1,
+            public_id: item.public_id,
+            cafe_public_id: item.cafe_public_id,
+            cafe_name: item.cafe_name,
+            name: item.name,
+            origin: item.origin || '-',
+            type: item.bean_type === 'blend' ? 'blend' : 'single_origin',
+            process: item.process || '-',
+            roast: item.roast_level || '-',
+            flavors: item.flavors ? item.flavors.split('|') : [],
+            stock: displayStock(item.stock_status),
+            sort_order: item.sort_order,
+            status: item.status,
+        }));
+        nextId = beans.length + 1;
+        currentPage = 1;
+        renderTable();
+        updateCountersAndStats();
+    }
+
+    loadOwnerBeans().catch((error) => {
+        console.error(error);
+        if (tbody) tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-danger">Data beans gagal dimuat dari server.</td></tr>';
+    });
 });

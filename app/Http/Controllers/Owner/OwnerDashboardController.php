@@ -287,6 +287,11 @@ class OwnerDashboardController extends Controller
         return view('owner.dashboard.kelolabeans', [
             'timestamp' => 'Minggu, 25 Okt 2026 · 14:35 WIB',
             'beans' => $beans,
+            'cafes' => DB::table('cafes')->where('owner_id', Auth::id())->whereNull('deleted_at')->orderBy('name')->get(['public_id', 'name']),
+            'beanTypes' => DB::table('bean_types')->orderBy('sort_order')->orderBy('name')->get(['id', 'name']),
+            'beanProcesses' => DB::table('bean_processes')->where('is_active', true)->orderBy('sort_order')->get(['id', 'name']),
+            'roastLevels' => DB::table('roast_levels')->where('is_active', true)->orderBy('sort_order')->get(['id', 'name']),
+            'flavorNotes' => DB::table('flavor_notes')->where('is_active', true)->orderBy('sort_order')->get(['id', 'name']),
         ]);
     }
 
@@ -372,6 +377,8 @@ class OwnerDashboardController extends Controller
                 'unreplied' => 4,
                 'replied' => 118,
                 'reported' => 1,
+                'cafes' => DB::table('cafes')->where('owner_id', Auth::id())->whereNull('deleted_at')->count(),
+                'this_week' => DB::table('reviews')->join('cafes', 'cafes.id', '=', 'reviews.cafe_id')->where('cafes.owner_id', Auth::id())->whereNull('reviews.deleted_at')->where('reviews.created_at', '>=', now()->startOfWeek())->count(),
             ],
             'reviews' => $reviews,
             'ratingBreakdown' => $ratingBreakdown,
@@ -667,11 +674,13 @@ class OwnerDashboardController extends Controller
             : collect();
         $qris = $paymentMethods->get('qris');
 
+        $user = Auth::user();
         $ownerProfile = [
-            'initials' => 'RM',
-            'name' => 'Reza Mahendra',
-            'email' => 'reza@lintascoffe.id',
-            'whatsapp' => '0812 3456 7890',
+            'initials' => collect(explode(' ', trim($user->name)))->filter()->map(fn ($part) => mb_substr($part, 0, 1))->take(2)->implode('') ?: 'OW',
+            'name' => $user->name,
+            'email' => $user->email,
+            'whatsapp' => $user->phone ?? '',
+            'photo' => $user->photo,
             'role' => 'Pemilik Cafe',
             'cafe_name' => 'Lintas Coffe & Space',
         ];

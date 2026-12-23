@@ -12,10 +12,34 @@ class OwnerPanelController extends Controller
 {
     public function dashboard(Request $request): JsonResponse
     {
-        $cafeIds = DB::table('cafes')->where('owner_id', $request->user()->id)->pluck('id');
+        $cafeIds = DB::table('cafes')->where('owner_id', $request->user()->id)->whereNull('deleted_at')->pluck('id');
         $stats = DB::table('orders')->whereIn('cafe_id', $cafeIds)->selectRaw("COUNT(*) AS total_orders, SUM(status = 'completed') AS completed_orders, SUM(status IN ('pending_payment','waiting_confirmation','processing','ready')) AS active_orders, SUM(payment_status = 'paid') AS paid_orders")->first();
-        $reviewCount = DB::table('reviews')->whereIn('cafe_id', $cafeIds)->where('status', 'approved')->whereNull('deleted_at')->count();
-        return $this->success(['cafes' => $cafeIds->count(), 'orders' => ['total' => (int) $stats->total_orders, 'completed' => (int) $stats->completed_orders, 'active' => (int) $stats->active_orders, 'paid' => (int) $stats->paid_orders], 'approved_reviews' => $reviewCount]);
+        $reviews = DB::table('reviews')->whereIn('cafe_id', $cafeIds)->whereNull('deleted_at');
+        $ratedReviews = (clone $reviews)->whereIn('status', ['approved', 'reported']);
+        $reviewCount = (clone $ratedReviews)->count();
+        $ratingCounts = (clone $ratedReviews)->selectRaw('rating, COUNT(*) AS total')->groupBy('rating')->pluck('total', 'rating');
+        $ratingBreakdown = collect(range(5, 1))->map(fn (int $star): array => [
+            'star' => $star,
+            'count' => (int) ($ratingCounts->get($star) ?? 0),
+            'percent' => $reviewCount ? (int) round(((int) ($ratingCounts->get($star) ?? 0)) * 100 / $reviewCount) : 0,
+        ])->all();
+        $reviewSummary = [
+            'total' => $reviewCount,
+            'average_rating' => round((float) (clone $ratedReviews)->avg('rating'), 1),
+            'unreplied' => (clone $reviews)->where('status', 'approved')->whereNotExists(fn ($query) => $query->selectRaw('1')->from('review_replies as rr')->whereColumn('rr.review_id', 'reviews.id'))->count(),
+            'replied' => (clone $reviews)->whereExists(fn ($query) => $query->selectRaw('1')->from('review_replies as rr')->whereColumn('rr.review_id', 'reviews.id'))->count(),
+            'reported' => (clone $reviews)->where('status', 'reported')->count(),
+            'this_week' => (clone $reviews)->where('created_at', '>=', now()->startOfWeek())->count(),
+        ];
+        $activeBeans = DB::table('cafe_beans as cb')->join('beans as b', 'b.id', '=', 'cb.bean_id')->join('bean_types as bt', 'bt.id', '=', 'b.bean_type_id')->whereIn('cb.cafe_id', $cafeIds)->where('b.status', 'active')->where('cb.stock_status', '<>', 'out');
+        $beanSummary = [
+            'active' => (clone $activeBeans)->count(),
+            'single_origin' => (clone $activeBeans)->where('bt.slug', '<>', 'blend')->count(),
+            'blend' => (clone $activeBeans)->where('bt.slug', 'blend')->count(),
+            'low_stock' => (clone $activeBeans)->where('cb.stock_status', 'low')->count(),
+        ];
+        $beanInventory = DB::table('cafe_beans as cb')->join('cafes as c', 'c.id', '=', 'cb.cafe_id')->join('beans as b', 'b.id', '=', 'cb.bean_id')->join('bean_types as bt', 'bt.id', '=', 'b.bean_type_id')->leftJoin('bean_processes as bp', 'bp.id', '=', 'b.process_id')->leftJoin('roast_levels as rl', 'rl.id', '=', 'b.roast_level_id')->leftJoin('bean_flavor_notes as bfn', 'bfn.bean_id', '=', 'b.id')->leftJoin('flavor_notes as fn', 'fn.id', '=', 'bfn.flavor_note_id')->whereIn('cb.cafe_id', $cafeIds)->where(fn ($query) => $query->where('b.status', 'active')->orWhereColumn('b.created_by_cafe_id', 'c.id'))->groupBy('c.public_id', 'c.name', 'b.public_id', 'b.name', 'b.origin', 'bt.slug', 'bp.name', 'rl.name', 'cb.stock_status', 'cb.sort_order', 'b.status')->orderBy('c.name')->orderBy('b.name')->get(['c.public_id as cafe_public_id', 'c.name as cafe_name', 'b.public_id', 'b.name', 'b.origin', 'bt.slug as bean_type', 'bp.name as process', 'rl.name as roast_level', 'cb.stock_status', 'cb.sort_order', 'b.status', DB::raw("GROUP_CONCAT(DISTINCT fn.name ORDER BY fn.sort_order SEPARATOR '|') as flavors")]);
+        return $this->success(['cafes' => $cafeIds->count(), 'orders' => ['total' => (int) $stats->total_orders, 'completed' => (int) $stats->completed_orders, 'active' => (int) $stats->active_orders, 'paid' => (int) $stats->paid_orders], 'approved_reviews' => $reviewCount, 'review_summary' => $reviewSummary, 'rating_breakdown' => $ratingBreakdown, 'bean_summary' => $beanSummary, 'bean_inventory' => $beanInventory]);
     }
 
     public function export(Request $request): JsonResponse
@@ -59,9 +83,9 @@ class OwnerPanelController extends Controller
     {
         $data = $request->validate(['cafe_id' => ['sometimes', 'uuid'], 'page' => ['sometimes', 'integer', 'min:1'], 'per_page' => ['sometimes', 'integer', 'between:1,50']]);
         $cafeIds = DB::table('cafes')->where('owner_id', $request->user()->id)->when(isset($data['cafe_id']), fn ($q) => $q->where('public_id', $data['cafe_id']))->pluck('id');
-        $query = DB::table('reviews as r')->join('cafes as c', 'c.id', '=', 'r.cafe_id')->leftJoin('users as u', 'u.id', '=', 'r.user_id')->whereIn('r.cafe_id', $cafeIds)->whereNull('r.deleted_at')->orderByDesc('r.id');
+        $query = DB::table('reviews as r')->join('cafes as c', 'c.id', '=', 'r.cafe_id')->leftJoin('users as u', 'u.id', '=', 'r.user_id')->leftJoin('review_replies as rr', 'rr.review_id', '=', 'r.id')->whereIn('r.cafe_id', $cafeIds)->whereNull('r.deleted_at')->orderByDesc('r.id');
         $total = (clone $query)->count(); $page = $data['page'] ?? 1; $perPage = $data['per_page'] ?? 20;
-        return $this->success(['items' => $query->offset(($page - 1) * $perPage)->limit($perPage)->get(['r.public_id', 'r.rating', 'r.comment', 'r.status', 'r.is_anonymous', 'r.created_at', 'c.public_id as cafe_public_id', 'c.name as cafe_name', DB::raw("CASE WHEN r.is_anonymous = 1 THEN 'Anonim' ELSE u.name END AS reviewer_name")]), 'meta' => ['total' => $total, 'page' => $page, 'per_page' => $perPage]]);
+        return $this->success(['items' => $query->offset(($page - 1) * $perPage)->limit($perPage)->get(['r.public_id', 'r.rating', 'r.comment', 'r.status', 'r.is_anonymous', 'r.created_at', 'c.public_id as cafe_public_id', 'c.name as cafe_name', 'rr.reply as owner_reply', DB::raw("CASE WHEN r.is_anonymous = 1 THEN 'Anonim' ELSE u.name END AS reviewer_name")]), 'meta' => ['total' => $total, 'page' => $page, 'per_page' => $perPage]]);
     }
 
     public function reply(Request $request, string $reviewPublicId): JsonResponse
@@ -111,5 +135,15 @@ class OwnerPanelController extends Controller
     private function audit(Request $request, string $action, string $id, array $meta): void
     {
         DB::table('audit_logs')->insert(['actor_user_id' => $request->user()->id, 'actor_role' => 'owner', 'action' => $action, 'entity_type' => 'cafe', 'entity_id' => $id, 'ip_address' => $request->ip(), 'user_agent' => substr((string) $request->userAgent(), 0, 255), 'metadata' => json_encode($meta, JSON_THROW_ON_ERROR), 'created_at' => now()]);
+    }
+
+    private function success(mixed $data): JsonResponse
+    {
+        return response()->json(['success' => true, 'data' => $data, 'request_id' => (string) Str::uuid()]);
+    }
+
+    private function error(string $code, string $message, int $status): JsonResponse
+    {
+        return response()->json(['success' => false, 'error' => ['code' => $code, 'message' => $message], 'request_id' => (string) Str::uuid()], $status);
     }
 }

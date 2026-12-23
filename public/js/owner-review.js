@@ -9,7 +9,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
     }
 
-    const cafeName = payload.cafeName || 'Lintas Coffe & Space';
+    const cafeName = payload.cafeName || 'Kafe';
     let reviews = Array.isArray(payload.reviews) ? payload.reviews : [];
     const stats = payload.stats || { total: 128, unreplied: 4, replied: 118, reported: 1 };
 
@@ -55,6 +55,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function syncCounters() {
+        const elTotal = document.getElementById('statTotalReview');
         const elUnreplied = document.getElementById('statUnreplied');
         const elReported = document.getElementById('statReported');
         const tabAll = document.getElementById('tabCountAll');
@@ -62,6 +63,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const tabReplied = document.getElementById('tabCountReplied');
         const tabReported = document.getElementById('tabCountReported');
 
+        if (elTotal) elTotal.textContent = String(stats.total);
         if (elUnreplied) elUnreplied.textContent = String(stats.unreplied);
         if (elReported) elReported.textContent = String(stats.reported);
         if (tabAll) tabAll.textContent = String(stats.total);
@@ -176,7 +178,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>
 
                 <div class="owner-review-order-chip">
-                    Memesan: ${escapeHtml(item.order_item)}
+                Kafe: ${escapeHtml(item.cafe_name || cafeName)}
                 </div>
 
                 <p class="owner-review-text">${escapeHtml(item.comment)}</p>
@@ -309,4 +311,74 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     renderFeed();
+
+    fetch('/api/v1/owner/reviews?per_page=50', {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+    }).then(async (response) => {
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.error?.message || 'Review gagal dimuat.');
+        reviews = (result.data?.items || []).map((item, index) => {
+            const author = item.reviewer_name || 'Anonim';
+            const initials = author.split(/\s+/).filter(Boolean).map((part) => part[0]).slice(0, 2).join('').toUpperCase() || 'AN';
+            const hasReply = Boolean(item.owner_reply);
+            return {
+                id: index + 1,
+                public_id: item.public_id,
+                cafe_name: item.cafe_name,
+                initials,
+                avatar_class: ['avatar-tan', 'avatar-slate', 'avatar-taupe', 'avatar-cocoa'][index % 4],
+                author,
+                date: new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(item.created_at)),
+                order_item: '',
+                rating: Number(item.rating),
+                status: item.status === 'reported' ? 'reported' : hasReply ? 'replied' : 'unreplied',
+                comment: item.comment || '',
+                reply: item.owner_reply || null,
+                reply_time: null,
+                report_reason: null,
+                period: 'all',
+            };
+        });
+        renderFeed();
+    }).catch((error) => console.error(error));
+
+    fetch('/api/v1/owner/dashboard', {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+    }).then(async (response) => {
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.error?.message || 'Ringkasan review gagal dimuat.');
+        const data = result.data;
+        const summary = data.review_summary || {};
+        stats.total = Number(summary.total || 0);
+        stats.unreplied = Number(summary.unreplied || 0);
+        stats.replied = Number(summary.replied || 0);
+        stats.reported = Number(summary.reported || 0);
+        syncCounters();
+        const average = document.getElementById('statAverageRating');
+        const averageTotal = document.getElementById('statAverageTotal');
+        const thisWeek = document.getElementById('statReviewsThisWeek');
+        const cafes = document.getElementById('statOwnedCafes');
+        if (average) average.textContent = Number(summary.average_rating || 0).toFixed(1);
+        if (averageTotal) averageTotal.textContent = `Dari ${stats.total} ulasan`;
+        if (thisWeek) thisWeek.textContent = `${Number(summary.this_week || 0)} review minggu ini`;
+        if (cafes) cafes.textContent = String(data.cafes || 0);
+        const ratingValue = Number(summary.average_rating || 0);
+        const ratingHero = document.getElementById('reviewAvgRating');
+        const ratingStars = document.getElementById('reviewRatingStars');
+        const ratingTotal = document.getElementById('reviewRatingTotal');
+        if (ratingHero) ratingHero.textContent = ratingValue.toFixed(1);
+        if (ratingStars) {
+            ratingStars.setAttribute('aria-label', `${ratingValue.toFixed(1)} dari 5 bintang`);
+            ratingStars.innerHTML = renderStars(Math.round(ratingValue));
+        }
+        if (ratingTotal) ratingTotal.textContent = `Dari ${stats.total} ulasan`;
+        (data.rating_breakdown || []).forEach((item) => {
+            const fill = document.getElementById(`ratingBarFill${item.star}`);
+            const count = document.getElementById(`ratingBarCount${item.star}`);
+            if (fill) fill.style.width = `${Number(item.percent || 0)}%`;
+            if (count) count.textContent = String(item.count || 0);
+        });
+    }).catch((error) => console.error(error));
 });

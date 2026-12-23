@@ -9,8 +9,8 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
     }
 
-    const orders = Array.isArray(payload.orders) ? payload.orders : [];
-    const baseMetrics = payload.baseMetrics || { total_count: 36, done_today: 28, revenue_today: 2450000 };
+    let orders = [];
+    const baseMetrics = { total_count: 0, done_today: 0 };
 
     // Track initial counts so transitions accurately update the summary cards
     const initialDoneVisible = orders.filter((o) => o.status === 'done').length;
@@ -30,6 +30,22 @@ document.addEventListener('DOMContentLoaded', () => {
     const perPageSelect = document.getElementById('ordersPerPage');
     const showingInfo = document.getElementById('ordersShowingInfo');
     const paginationEl = document.getElementById('ordersPagination');
+    let serverPendingCount = null;
+
+    fetch('/api/v1/owner/dashboard/summary', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+        .then((response) => { if (!response.ok) throw new Error('Ringkasan pesanan gagal dimuat.'); return response.json(); })
+        .then((result) => {
+            const today = result.data?.today;
+            if (!today) return;
+            serverPendingCount = Number(today.pending) || 0;
+            document.getElementById('statPendingOrders').textContent = String(today.pending);
+            document.getElementById('statProcessingOrders').textContent = String(today.processing);
+            document.getElementById('statDoneOrders').textContent = String(today.completed);
+            document.getElementById('statOrdersRevenue').textContent = formatRupiah(today.revenue);
+            document.getElementById('bannerPendingCount').textContent = String(serverPendingCount);
+            document.getElementById('ordersPendingBanner').classList.toggle('d-none', serverPendingCount === 0);
+        })
+        .catch(() => {});
 
     const cancelModalEl = document.getElementById('cancelOrderModal');
     const detailModalEl = document.getElementById('orderDetailModal');
@@ -56,8 +72,56 @@ document.addEventListener('DOMContentLoaded', () => {
         return `${hh}:${mm}`;
     }
 
+    async function loadOrders() {
+        const all = [];
+        let page = 1;
+        let total = 0;
+        do {
+            const response = await fetch(`/api/v1/owner/orders?page=${page}&per_page=100`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+            const result = await response.json();
+            if (!response.ok || !result.success) throw new Error(result.error?.message || 'Daftar pesanan gagal dimuat.');
+            const data = result.data;
+            total = Number(data.meta?.total) || 0;
+            const pageItems = data.items || [];
+            if (pageItems.length === 0) break;
+            all.push(...pageItems.map((item) => {
+                const status = { waiting_confirmation: 'pending', processing: 'processing', ready: 'processing', completed: 'done', cancelled: 'cancelled', pending_payment: 'payment_pending' }[item.status] || 'payment_pending';
+                const date = new Date(item.created_at);
+                const method = { qris: 'QRIS', cash: 'Tunai', debit_card: 'Kartu debit', bank_transfer: 'Transfer bank' }[item.payment_method] || item.payment_method;
+                const paymentStatus = item.payment_status === 'paid' ? 'Sudah dibayar' : 'Belum dibayar';
+                return {
+                    apiId: item.public_id, id: item.order_code, time: `${date.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })} WIB`,
+                    channel: item.source === 'app' ? 'Aplikasi' : 'Menu QR', customer: item.customer_name,
+                    customer_tag: item.cafe_name, order_type: item.order_type === 'dine_in' ? 'Dine-in' : 'Takeaway',
+                    table_note: item.order_type === 'dine_in' ? `Meja ${item.table_number || '-'}` : 'Ambil di kasir',
+                    items: (item.items || []).map((line) => `${line.quantity}x ${line.name}`),
+                    note: item.customer_note || (item.items || []).map((line) => line.note).filter(Boolean).join('; '),
+                    total: item.total_amount, payment: `${method} · ${paymentStatus}`, status,
+                    status_sub: status === 'cancelled' ? item.cancel_reason : (status === 'payment_pending' ? 'Menunggu pembayaran' : null),
+                    date_group: date.toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }) === new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }) ? 'today' : 'older',
+                };
+            }));
+            page += 1;
+        } while (all.length < total);
+        orders = all;
+        currentPage = 1;
+        renderOrders();
+    }
+
+    async function changeOrderStatus(order, status, reason = null) {
+        const token = document.querySelector('meta[name="csrf-token"]')?.content;
+        const response = await fetch(`/api/v1/owner/orders/${encodeURIComponent(order.apiId)}/status`, {
+            method: 'PATCH', credentials: 'same-origin',
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token || '' },
+            body: JSON.stringify({ status, ...(reason ? { reason } : {}) }),
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.error?.message || 'Status pesanan gagal diperbarui.');
+        await loadOrders();
+    }
+
     function syncStatsAndTabs() {
-        const pendingCount = orders.filter((o) => o.status === 'pending').length;
+        const pendingCount = serverPendingCount ?? orders.filter((o) => o.status === 'pending').length;
         const processingCount = orders.filter((o) => o.status === 'processing').length;
         const doneCount = doneOffset + orders.filter((o) => o.status === 'done').length;
         const totalCount = totalOffset + orders.length;
@@ -94,6 +158,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const sub = order.status_sub ? `<small class="order-status-sub">${escapeHtml(order.status_sub)}</small>` : '';
             return `<span class="order-status-badge status-done"><span class="dot"></span>Selesai</span>${sub}`;
         }
+        if (order.status === 'payment_pending') return '<span class="order-status-badge status-pending"><span class="dot"></span>Menunggu Pembayaran</span>';
         const sub = order.status_sub ? `<small class="order-status-sub">${escapeHtml(order.status_sub)}</small>` : '';
         return `<span class="order-status-badge status-cancelled"><span class="dot"></span>Dibatalkan</span>${sub}`;
     }
@@ -102,11 +167,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if (order.status === 'pending') {
             return `
                 <div class="order-action-stack">
-                    <button type="button" class="btn-order-accept" data-order-action="accept" data-order-id="${escapeHtml(order.id)}">
+                    <button type="button" class="btn-order-accept" data-order-action="accept" data-order-id="${escapeHtml(order.apiId || order.id)}">
                         <i class="bi bi-check-lg"></i>
                         <span>Terima Pesanan</span>
                     </button>
-                    <button type="button" class="btn-order-reject" data-order-action="cancel" data-order-id="${escapeHtml(order.id)}">
+                    <button type="button" class="btn-order-reject" data-order-action="cancel" data-order-id="${escapeHtml(order.apiId || order.id)}">
                         Tolak/Batalkan
                     </button>
                 </div>
@@ -115,11 +180,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if (order.status === 'processing') {
             return `
                 <div class="order-action-stack">
-                    <button type="button" class="btn-order-complete" data-order-action="complete" data-order-id="${escapeHtml(order.id)}">
+                    <button type="button" class="btn-order-complete" data-order-action="complete" data-order-id="${escapeHtml(order.apiId || order.id)}">
                         <i class="bi bi-check-lg"></i>
                         <span>Proses Selesai</span>
                     </button>
-                    <button type="button" class="btn-order-reject" data-order-action="cancel" data-order-id="${escapeHtml(order.id)}">
+                    <button type="button" class="btn-order-reject" data-order-action="cancel" data-order-id="${escapeHtml(order.apiId || order.id)}">
                         Tolak/Batalkan
                     </button>
                 </div>
@@ -128,7 +193,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (order.status === 'done') {
             return `
                 <div class="order-action-stack">
-                    <button type="button" class="btn-order-outline-sm" data-order-action="receipt" data-order-id="${escapeHtml(order.id)}">
+                    <button type="button" class="btn-order-outline-sm" data-order-action="receipt" data-order-id="${escapeHtml(order.apiId || order.id)}">
                         <i class="bi bi-receipt"></i>
                         <span>Lihat Struk</span>
                     </button>
@@ -137,7 +202,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         return `
             <div class="order-action-stack">
-                <button type="button" class="btn-order-outline-sm" data-order-action="detail" data-order-id="${escapeHtml(order.id)}">
+                <button type="button" class="btn-order-outline-sm" data-order-action="detail" data-order-id="${escapeHtml(order.apiId || order.id)}">
                     <i class="bi bi-eye"></i>
                     <span>Lihat Detail</span>
                 </button>
@@ -334,19 +399,15 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function handleOrderAction(action, orderId) {
-        const order = orders.find((o) => o.id === orderId);
+        const order = orders.find((o) => (o.apiId || o.id) === orderId);
         if (!order) return;
 
         if (action === 'accept') {
-            order.status = 'processing';
-            order.status_sub = null;
-            renderOrders();
+            changeOrderStatus(order, 'processing').catch((error) => window.alert(error.message));
         } else if (action === 'complete') {
-            order.status = 'done';
-            order.status_sub = `Disajikan pukul ${currentTimeWib()}`;
-            renderOrders();
+            changeOrderStatus(order, 'completed').catch((error) => window.alert(error.message));
         } else if (action === 'cancel') {
-            document.getElementById('cancelOrderId').value = order.id;
+            document.getElementById('cancelOrderId').value = order.apiId || order.id;
             document.getElementById('cancelOrderSubtitle').textContent = `Pesanan ${order.id} · ${order.customer}`;
             cancelModal?.show();
         } else if (action === 'receipt') {
@@ -388,18 +449,17 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    document.getElementById('cancelOrderForm')?.addEventListener('submit', (event) => {
+    document.getElementById('cancelOrderForm')?.addEventListener('submit', async (event) => {
         event.preventDefault();
         const id = document.getElementById('cancelOrderId')?.value;
-        const order = orders.find((o) => o.id === id);
+        const order = orders.find((o) => (o.apiId || o.id) === id);
         if (!order) return;
 
         const reason = document.querySelector('[data-single-group="cancelReason"] .active')?.dataset.value || 'Dibatalkan cafe';
-        order.status = 'cancelled';
-        order.status_sub = reason;
-
-        cancelModal?.hide();
-        renderOrders();
+        try {
+            await changeOrderStatus(order, 'cancelled', reason);
+            cancelModal?.hide();
+        } catch (error) { window.alert(error.message); }
     });
 
     // Filters, search, pagination, refresh, export
@@ -439,7 +499,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 .map((n) => String(n).padStart(2, '0'))
                 .join(':');
         }
-        renderOrders();
+        loadOrders().catch((error) => window.alert(error.message));
     });
 
     document.getElementById('printReceiptBtn')?.addEventListener('click', () => {
@@ -463,5 +523,5 @@ document.addEventListener('DOMContentLoaded', () => {
         URL.revokeObjectURL(url);
     });
 
-    renderOrders();
+    loadOrders().catch((error) => window.alert(error.message));
 });

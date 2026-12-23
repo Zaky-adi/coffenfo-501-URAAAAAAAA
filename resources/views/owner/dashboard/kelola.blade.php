@@ -47,7 +47,7 @@
                 </div>
 
                 <div class="owner-head-actions">
-                    <a href="{{ route('owner.daftarkan-kafe') }}" class="btn-owner-outline owner-add-cafe-link" id="ownerAddCafeLink"><i class="bi bi-plus-lg" aria-hidden="true"></i><span>Tambah cafe</span></a>
+                    <a href="{{ route('owner.daftarkan-kafe') }}" class="btn-owner-green owner-add-cafe-link" id="ownerAddCafeLink"><i class="bi bi-plus-lg" aria-hidden="true"></i><span>Tambah cafe</span></a>
                     <button type="button" class="btn-owner-outline" id="ownerBackToCafeCards" hidden><i class="bi bi-arrow-left" aria-hidden="true"></i><span>Pilih cafe lain</span></button>
                     <button type="button" class="btn-owner-green" id="saveCafeChangesBtn" hidden>
                         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m3.333 8 3.334 3.333 6-6.666" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -272,6 +272,21 @@
                                     </div>
                                 </div>
                             </section>
+
+                            <section class="owner-card" id="ownerVisitQrCard">
+                                <div class="owner-card-head mb-2"><h5>QR bukti kunjungan</h5></div>
+                                <p class="text-muted small mb-3">Pengunjung memindai QR dan mengonfirmasi kunjungan dengan akun Coffenfo.</p>
+                                <button type="button" class="btn-owner-outline" id="ownerVisitQrCreate" disabled><i class="bi bi-qr-code" aria-hidden="true"></i><span>Buat QR kunjungan</span></button>
+                                <div class="owner-visit-qr-result mt-3" id="ownerVisitQrResult" hidden>
+                                    <div id="ownerVisitQrImage" role="img" aria-label="QR untuk konfirmasi kunjungan"></div>
+                                    <a class="small d-block mt-2" id="ownerVisitQrUrl" target="_blank" rel="noopener"></a>
+                                    <div class="d-flex gap-2 mt-3">
+                                        <button type="button" class="btn-owner-outline btn-sm-pad" id="ownerVisitQrCopy"><i class="bi bi-clipboard" aria-hidden="true"></i> Salin tautan</button>
+                                        <button type="button" class="btn-owner-green btn-sm-pad" id="ownerVisitQrDownload"><i class="bi bi-download" aria-hidden="true"></i> Unduh QR</button>
+                                    </div>
+                                </div>
+                                <small class="text-danger d-block mt-2" id="ownerVisitQrMessage" role="status" aria-live="polite"></small>
+                            </section>
                         </div>
                     </div>
                 </div>
@@ -354,5 +369,7 @@
 @endsection
 
 @push('scripts')
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <script src="{{ asset('js/owner-visit-qr.js') }}"></script>
     <script src="{{ asset('js/owner-kelola.js') }}"></script>
 @endpush
